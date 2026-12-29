@@ -34,6 +34,9 @@
            grid-template: repeat(3, 52px) / repeat(3, 52px); }
   }
   #act { grid-area: 2 / 2; }
+  #turn { display: block; margin: 0 auto 6px; padding: 10px 24px; }
+  #turn[hidden] { display: none; }
+  @media (pointer: coarse) and (orientation: landscape) { #turn { position: fixed; left: 4px; bottom: 4px; } }
   #pad #act { font-size: 12px; background: #765; }
   #pad #act[hidden] { display: none; }
 </style>
@@ -51,9 +54,15 @@
     <option value="gasleak">Gas Leak</option>
     <option value="blackice">Black Ice</option>
     <option value="loadingbay">Loading Bay</option>
+    <option value="tugofwar">Tug of War</option>
+    <option value="smugglers">Smugglers</option>
+    <option value="searchlights">Searchlights</option>
+    <option value="cargo">Cargo</option>
+    <option value="infestation">Infestation</option>
+    <option value="towline">Tow Line</option>
   </select>
   <select id="size" aria-label="World size">
-    <option>16</option><option>24</option><option>32</option><option>64</option><option>128</option><option>256</option>
+    <option>8</option><option>16</option><option>24</option><option>32</option><option>64</option><option>128</option><option>256</option>
   </select>
   <button id="again">New game (R)</button>
   <label><input type="checkbox" id="overlay"> Show the algorithm (O)</label>
@@ -69,6 +78,7 @@
   <button type="button" data-dir="3" aria-label="Down">&#9660;&#65038;</button>
   <button type="button" id="act" hidden></button>
 </div>
+<button type="button" id="turn" hidden>Turn</button>
 <canvas id="mini" width="16" height="16"></canvas>
 <script src="arcade-page.js"></script>
 <script src="arcade.js"></script>

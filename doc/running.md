@@ -16,7 +16,7 @@ load WebAssembly from a file.
 
 | Directory | What is in it |
 |---|---|
-| `src/` | the grid, the algorithms and the rules of the ten games |
+| `src/` | the grid, the algorithms and the rules of the sixteen games |
 | `web/` | the page that draws them |
 | `snake/` | the Snake game of 2011 and the robots it runs on |
 | `tests/` | the tests, and the program behind `make bench` |

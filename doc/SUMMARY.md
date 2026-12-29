@@ -11,11 +11,14 @@
 
 - [Traffic Jam: A* and flow fields](traffic.md)
 - [Loading Bay: conflict-based search](loadingbay.md)
+- [Cargo: dancing links](cargo.md)
 
 # Playing against an opponent
 
 - [Turf War: Monte Carlo tree search](turfwar.md)
 - [Night Watch: retrograde analysis](nightwatch.md)
+- [Tug of War: alpha-beta search](tugofwar.md)
+- [Smugglers: counterfactual regret](smugglers.md)
 
 # Not knowing
 
@@ -34,6 +37,15 @@
 # Many movers
 
 - [Sheepdog: flocking and spatial hashing](sheepdog.md)
+
+# Evolution
+
+- [Infestation: a genetic algorithm](infestation.md)
+
+# Geometry and physics
+
+- [Searchlights: visibility polygons](searchlights.md)
+- [Tow Line: Verlet integration](towline.md)
 
 # Where it began
 

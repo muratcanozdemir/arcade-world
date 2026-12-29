@@ -22,7 +22,7 @@ address of the [player](play/arcade/index.html) to play one maze again.
 
 ## Ticks and frames
 
-A game changes by `tick(key)`, or by `act()` when the space bar is pressed, and
+A game changes by `tick(key)`, or by `act()` when the space bar is pressed (and `rotate()` for **T**), and
 describes itself by `frame()`. The page calls `tick` a few times a second.
 Everything moves in one of those two and is drawn once afterwards.
 
@@ -32,7 +32,7 @@ have taken seconds.
 
 ## A world larger than the window
 
-The page shows at most 28 by 24 cells, with a camera that follows you, and a map
+The page shows at most 28 by 22 cells, fewer on a phone, with a camera that follows you, and a map
 of the whole world underneath at one pixel per cell. Only the visible cells are
 drawn.
 
