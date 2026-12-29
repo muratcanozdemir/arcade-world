@@ -31,7 +31,7 @@ public:
 	static constexpr double Heavy = 4;                      // the load, in beads
 
 	std::vector<Bead> beads;   // the first is tied to the robot, the last is the load
-	int passes = 12;           // of the constraints, in each step
+	int passes = 80;           // of the constraints, in each step
 
 	// Lay the rope out from the robot back towards (dx, dy).
 	void lay(double x, double y, double dx, double dy)
