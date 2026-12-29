@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcade World</title>
+<style>
+  body { margin: 0; padding: 8px; font: 14px system-ui, sans-serif; background: #222; color: #eee; text-align: center; }
+  canvas { display: block; margin: 6px auto; max-width: 100%; }
+  #board { background: #ddd; outline: none; }
+  #mini { image-rendering: pixelated; width: 128px; height: 128px; }
+  select, button, label { font: inherit; margin: 0 4px; }
+  p { margin: 4px; }
+  a { color: #9cf; }
+</style>
+</head>
+<body>
+<div>
+  <select id="game" aria-label="Game">
+    <option value="traffic">Traffic Jam</option>
+    <option value="bonk">Bonk</option>
+    <option value="sheepdog">Sheepdog</option>
+    <option value="paperwork">Paperwork</option>
+    <option value="turfwar">Turf War</option>
+  </select>
+  <select id="size" aria-label="World size">
+    <option>16</option><option>24</option><option>32</option><option>64</option><option>128</option><option>256</option>
+  </select>
+  <button id="again">New game (R)</button>
+  <label><input type="checkbox" id="overlay"> Show the algorithm (O)</label>
+  <button id="mode" hidden>Switch method (F)</button>
+</div>
+<p id="help"></p>
+<p id="status">Loading&hellip;</p>
+<canvas id="board" width="672" height="576" tabindex="0"></canvas>
+<canvas id="mini" width="16" height="16"></canvas>
+<script src="arcade-page.js"></script>
+<script src="arcade.js"></script>
+</body>
+</html>

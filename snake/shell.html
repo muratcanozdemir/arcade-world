@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcade World: Snake</title>
+<style>
+  body { margin: 0; font: 15px system-ui, sans-serif; background: #222; color: #eee; text-align: center; }
+  #board { position: relative; width: min(512px, 100vw, 100vh - 48px); margin: auto; }
+  canvas { display: block; width: 100%; }
+  #dialog { position: absolute; top: 35%; left: 8%; right: 8%; padding: 16px; background: #fff; color: #111;
+            border-radius: 6px; box-shadow: 0 4px 24px #0008; }
+  #dialog[hidden], input[hidden] { display: none; }
+  input, button { font: inherit; margin: 8px 4px 0; }
+  p { margin: 8px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <canvas id="canvas" width="512" height="512" tabindex="0"></canvas>
+  <form id="dialog" hidden>
+    <div id="text"></div>
+    <input id="input" maxlength="30" autocomplete="off">
+    <button id="ok">OK</button>
+  </form>
+</div>
+<p>Press &rarr; to start, steer with the arrow keys. Bring 12 items to each corner.</p>
+<script>
+const $ = id => document.getElementById(id);
+const ctx = $('canvas').getContext('2d');
+const COLORS = ['#fff', '#ff0', '#f44', '#77f', '#0a0', '#e0e', '#faa', '#f80'];
+const HEADING = [[1, 0], [-1, 0], [0, -1], [0, 1]];   // east, west, north, south on screen
+const top_ = y => 512 - 32 * (y + 1);
+
+function line(x1, y1, x2, y2, color, width) {
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+}
+function label(text, x, y, color) {
+  ctx.fillStyle = color; ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y);
+}
+
+const ui = {
+  key: -1, isOpen: false, answer: '', asking: false,
+  clear() {
+    ctx.fillStyle = '#ddd'; ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i <= 512; i += 32) {
+      line(i, 0, i, 512, '#999', 1); line(0, i, 512, i, '#999', 1);
+    }
+  },
+  wall(x, y, horizontal) {
+    const px = 32 * x, py = top_(y) + 32;
+    line(px, py, px + (horizontal ? 32 : 0), py - (horizontal ? 0 : 32), '#444', 4);
+  },
+  count(x, y, n) { label(n, 32 * x + 16, top_(y) + 16, '#a00'); },
+  robot(x, y, dir, color, stalled, bag) {
+    const cx = 32 * x + 16, cy = top_(y) + 16;
+    ctx.fillStyle = stalled ? '#888' : COLORS[color];
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, 13, 0, 7); ctx.fill(); ctx.stroke();
+    if (stalled) {
+      line(cx - 8, cy - 8, cx + 8, cy + 8, '#444', 3); line(cx - 8, cy + 8, cx + 8, cy - 8, '#444', 3);
+    } else {
+      const [dx, dy] = HEADING[dir], tx = cx + 8 * dx, ty = cy + 8 * dy;
+      line(cx - 8 * dx, cy - 8 * dy, tx, ty, '#a0a0a0', 3);
+      line(tx, ty, cx + 5 * dy, cy + 5 * dx, '#a0a0a0', 3);
+      line(tx, ty, cx - 5 * dy, cy - 5 * dx, '#a0a0a0', 3);
+    }
+    if (bag) label(bag, cx - 6, cy - 6, '#0000b0');
+  },
+  open(text, asking) {
+    this.isOpen = true; this.asking = asking;
+    $('text').textContent = text;
+    $('input').hidden = !asking; $('input').value = '';
+    $('dialog').hidden = false;
+    $(asking ? 'input' : 'ok').focus();
+  }
+};
+
+$('dialog').addEventListener('submit', e => {
+  e.preventDefault();
+  if (ui.asking) ui.answer = $('input').value;
+  ui.isOpen = false;
+  $('dialog').hidden = true;
+  $('canvas').focus();
+});
+addEventListener('keydown', e => {
+  if (ui.isOpen || e.keyCode < 37 || e.keyCode > 40) return;
+  ui.key = e.keyCode;
+  e.preventDefault();   // keep the arrows from scrolling the page around an iframe
+});
+$('canvas').addEventListener('click', () => $('canvas').focus());
+
+var Module = {
+  canvas: $('canvas'),
+  // main() returning means the game is over.
+  onGameOver() { ui.open('End of execution. OK plays again.', false);
+                 $('dialog').addEventListener('submit', () => location.reload(), { once: true }); }
+};
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>
