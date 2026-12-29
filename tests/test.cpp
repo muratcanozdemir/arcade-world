@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <map>
 #include <set>
+#include <algorithm>
 #include "games.hpp"
 
 using namespace arcade;
@@ -595,12 +596,173 @@ static void towline()
 	}
 }
 
+// Whether the builder can win, by looking at every game that can follow.
+static bool canWin(const std::vector<Pen4> &pens, std::map<std::vector<int>, bool> &memo)
+{
+	std::vector<int> key;
+	for (const Pen4 &p : pens) key.push_back(p.w * 100 + p.h);
+	std::sort(key.begin(), key.end());
+	auto found = memo.find(key);
+	if (found != memo.end()) return found->second;
+	bool win = false;
+	for (const PenCut &c : cutsOf(pens)) {
+		std::vector<Pen4> next = pens;
+		split(next, c);
+		if (!canWin(next, memo)) {
+			win = true;
+			break;
+		}
+	}
+	return memo[key] = win;
+}
+
+static void shares()
+{
+	Grundy g(9, 9);
+	std::map<std::vector<int>, bool> memo;
+	// One pen: the number is nothing exactly when the builder cannot win.
+	for (int w = 1; w <= 6; w++)
+		for (int h = 1; h <= 5; h++)
+			CHECK(canWin({ Pen4{ 0, 0, w, h } }, memo) == (g.of(w, h) != 0));
+	// Several pens: the same for the exclusive or of their numbers.
+	Rng rng(5);
+	for (int t = 0; t < 300; t++) {
+		std::vector<Pen4> pens;
+		int sum = 0;
+		for (int i = 0; i < 2 + rng.below(2); i++) {
+			pens.push_back({ 0, 0, 1 + rng.below(5), 1 + rng.below(4) });
+			sum ^= g.of(pens.back().w, pens.back().h);
+		}
+		CHECK(canWin(pens, memo) == (sum != 0));
+	}
+	// The first builder wins by following the numbers, and the perfect rival
+	// wins against anyone who builds anywhere when the numbers allow it.
+	int beaten = 0;
+	for (uint32_t seed = 1; seed <= 20; seed++) {
+		Shares game(16, seed), loser(16, seed);
+		CHECK(game.sum() != 0);
+		for (Shares *s : { &game, &loser })
+			for (int turns = 0; s->result == Playing && turns < 300; turns++) {
+				PenCut c;
+				if (s == &loser || !s->winningCut(c)) c = cutsOf(s->pens)[rng.below(int(cutsOf(s->pens).size()))];
+				const Pen4 &p = s->pens[c.pen];
+				s->player = s->grid.cell(p.x + (c.vertical ? c.at - 1 : 0), p.y + (c.vertical ? 0 : c.at - 1));
+				s->vertical = c.vertical;
+				s->act();
+			}
+		CHECK(game.result == Won);
+		beaten += loser.result == Lost;
+	}
+	CHECK(beaten >= 15);
+}
+
+static void rigid()
+{
+	// Overlapping boxes touch along a normal from the first to the second.
+	Box a(0, 0, 1, 0.5, 1), b(0.5, 0.9, 1, 0.5, 1);
+	Vec n;
+	std::vector<Contact> c = collide(a, b, n);
+	CHECK(c.size() == 2 && std::fabs(n.y - 1) < 1e-9 && std::fabs(c[0].depth - 0.1) < 1e-9);
+	b.p.y = 1.1;
+	CHECK(collide(a, b, n).empty());
+	// A tower stays up, and what holds it up carries exactly its weight.
+	World w;
+	w.boxes.push_back(Box(0, 0, 10, 0.5, 0));
+	for (int i = 0; i < 6; i++) w.boxes.push_back(Box(0, 1 + i, 0.5, 0.5, 1));
+	for (int t = 0; t < 600; t++) w.step(1.0 / 60);
+	CHECK(w.speed() < 0.01);
+	CHECK(std::fabs(w.boxes.back().p.y - 6) < 0.1 && std::fabs(w.boxes.back().p.x) < 0.05);
+	double held = 0;
+	for (const World::Touch &t : w.touches)
+		if (t.a == 0)
+			for (const Contact &k : t.points) held += k.pn;
+	CHECK(std::fabs(held * 60 - 6 * World::Gravity) < 1);
+	// A box with its centre past the edge of the one below falls off; one with
+	// its centre over it stays.
+	for (double off : { 0.4, 0.6 }) {
+		World o;
+		o.boxes.push_back(Box(0, 0, 10, 0.5, 0));
+		o.boxes.push_back(Box(0, 1, 0.5, 0.5, 0));
+		o.boxes.push_back(Box(off, 2, 0.5, 0.5, 1));
+		for (int t = 0; t < 180; t++) o.step(1.0 / 60);
+		CHECK((o.boxes[2].p.y > 1.9) == (off < 0.5));
+	}
+}
+
+// Set the next crate down at x, widest way, and wait for it to settle.
+static void lower(Counterweight &game, int x)
+{
+	if (game.queue.empty()) return;
+	if (game.queue.back().h > game.queue.back().w) game.rotate();
+	for (int t = 0; t < 40 && game.crane != x; t++) game.tick(game.crane < x ? East : West);
+	game.act();
+	for (int t = 0; t < 400 && game.result == Playing; t++) {
+		game.tick(NoDir);
+		if (t > 30 && game.still()) break;
+	}
+}
+
+static void counterweight()
+{
+	// Each crate comes with a twin. Putting the twins at mirrored places wins.
+	for (uint32_t seed = 1; seed <= 20; seed++) {
+		Counterweight game(16, seed);
+		for (int i = 0; game.result == Playing && !game.queue.empty(); i++)
+			lower(game, Counterweight::Centre + (i % 2 ? Counterweight::Arm : -Counterweight::Arm));
+		for (int t = 0; t < 600 && game.result == Playing; t++) game.tick(NoDir);
+		CHECK(game.result == Won);
+	}
+	// Everything on one side tips the beam, and loses.
+	Counterweight lopsided(16, 1);
+	while (lopsided.result == Playing && !lopsided.queue.empty()) lower(lopsided, Counterweight::Centre - Counterweight::Arm);
+	for (int t = 0; t < 600 && lopsided.result == Playing; t++) lopsided.tick(NoDir);
+	CHECK(lopsided.result == Lost && lopsided.tilt() > 0.1);
+}
+
+static void paperRound()
+{
+	// On rounds small enough to try every order, annealing finds the cheapest.
+	Rng rng(9);
+	for (int trial = 0; trial < 10; trial++) {
+		PaperRound game(16, trial + 1);
+		Errands small = game.errands;
+		small.n = 8;
+		small.dist.clear();
+		small.due.resize(8);
+		for (int a = 0; a < 8; a++)
+			for (int b = 0; b < 8; b++) small.dist.push_back(game.errands.between(a, b));
+		std::vector<int> order = { 1, 2, 3, 4, 5, 6, 7 };
+		long least = 1L << 60;
+		do least = std::min(least, small.cost(order));
+		while (std::next_permutation(order.begin(), order.end()));
+		Annealer anneal(small, 60, 0.9995);
+		for (int i = 0; i < 20000; i++) anneal.step(rng);
+		CHECK(anneal.bestCost == least);
+		CHECK(anneal.bestCost == small.cost(anneal.best));
+	}
+	// Walking the rival's order costs what it says, and wins.
+	for (int size : { 8, 16, 64 })
+		for (uint32_t seed = 1; seed <= 5; seed++) {
+			PaperRound game(size, seed);
+			std::vector<int> stops = game.route;
+			stops.push_back(0);
+			for (int stop : stops) {
+				std::vector<int> field = distances(game.grid, game.house[stop]);
+				while (game.result == Playing && game.player != game.house[stop])
+					game.tick(downhill(game.grid, field, game.player));
+			}
+			// A house walked past on the way is delivered early, which can only help.
+			CHECK(game.result == Won && game.spent() <= game.par);
+		}
+}
+
 static void games()
 {
 	Rng keys(13);
 	Frame frame;
 	for (const char *name : { "traffic", "bonk", "sheepdog", "turfwar", "deadcalm", "lockdown", "nightwatch", "gasleak", "blackice", "loadingbay",
-	                          "tugofwar", "smugglers", "searchlights", "cargo", "infestation", "towline" }) {
+	                          "tugofwar", "smugglers", "searchlights", "cargo", "infestation", "towline",
+	                          "shares", "counterweight", "round" }) {
 		for (int size : { 8, 16, 64, 256 }) {
 			std::unique_ptr<Game> game = makeGame(name, size, 1);
 			if (std::string(name) == "turfwar") static_cast<TurfWar *>(game.get())->iterations = 100;
@@ -656,6 +818,10 @@ int main()
 	cargo();
 	infestation();
 	towline();
+	shares();
+	rigid();
+	counterweight();
+	paperRound();
 	games();
 	std::printf(failures ? "%d failures\n" : "all tests passed\n", failures);
 	return failures != 0;

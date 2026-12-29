@@ -12,6 +12,7 @@
 - [Traffic Jam: A* and flow fields](traffic.md)
 - [Loading Bay: conflict-based search](loadingbay.md)
 - [Cargo: dancing links](cargo.md)
+- [Paper Round: simulated annealing](round.md)
 
 # Playing against an opponent
 
@@ -19,6 +20,7 @@
 - [Night Watch: retrograde analysis](nightwatch.md)
 - [Tug of War: alpha-beta search](tugofwar.md)
 - [Smugglers: counterfactual regret](smugglers.md)
+- [Unequal Shares: Sprague-Grundy theory](shares.md)
 
 # Not knowing
 
@@ -46,6 +48,7 @@
 
 - [Searchlights: visibility polygons](searchlights.md)
 - [Tow Line: Verlet integration](towline.md)
+- [Counterweight: rigid bodies](counterweight.md)
 
 # Where it began
 
