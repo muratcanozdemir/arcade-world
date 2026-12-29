@@ -31,6 +31,12 @@ const GAMES = {
                help: 'Keep the pests from the tan larder. Space sets a trap where you stand.' },
   towline:   { size: 16, max: 64, rate: 30, live: true, mode: true,
                help: 'Drag the green load to the tan pad. The rope catches on posts, and the load must stay out of the water.' },
+  shares:    { size: 16, min: 8, max: 32, rate: 8, step: true, mode: true, act: 'Build', turn: true,
+               help: 'Space builds a wall across the pen you are in, along the blue line, into two unequal parts. T turns it. The last to build wins.' },
+  counterweight: { size: 16, max: 16, rate: 30, step: true, mode: true, act: 'Lower', turn: true,
+               help: 'Stack crates up to both flags and leave the beam level. Arrows move the crane, T turns the crate, Space lowers it.' },
+  round:     { size: 16, max: 64, rate: 8, mode: true,
+               help: 'Call at every house and come home. Red houses lose you points after the step shown. Stay within a tenth of the rival.' },
 };
 const TILE = 24, VIEW_W = 28, VIEW_H = 22;
 const COLOURS = ['#fd0', '#e33', '#46f', '#1a3', '#888', '#fff'];
@@ -146,14 +152,18 @@ function draw() {
   const sprites = floats(call('spriteData'), call('spriteLength'));
   const marks = floats(call('markData'), call('markLength'));
   const mid = TILE / 2;
-  // Filled shapes lie under the other marks.
-  ctx.fillStyle = 'rgba(255,200,0,0.3)';
+  // Filled shapes lie under the other marks. One that names a colour is solid.
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#000';
   for (let i = 0; i < marks.length; i += 5) {
     if (marks[i] !== 5) continue;
     ctx.beginPath();
     ctx.moveTo(px(marks[i + 1]) + mid, py(marks[i + 2]) + mid);
     for (let k = i + 5; marks[k] === 6; k += 5) ctx.lineTo(px(marks[k + 1]) + mid, py(marks[k + 2]) + mid);
+    ctx.closePath();
+    ctx.fillStyle = marks[i + 3] ? FLOORS[marks[i + 3]] : 'rgba(255,200,0,0.3)';
     ctx.fill();
+    if (marks[i + 3]) ctx.stroke();
   }
   for (let i = 0; i < marks.length; i += 5) {
     const [kind, x, y, a, b] = marks.subarray(i, i + 5);

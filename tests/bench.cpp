@@ -639,6 +639,95 @@ static void balanceLater()
 	std::printf("searchlights, straight across: %d/20\ninfestation, no traps: %d/20\n", lights, idle);
 }
 
+// Unequal Shares: how often a pen's number is nothing, and what it costs.
+static void sharesBench()
+{
+	std::printf("\n## Grundy values\n");
+	for (int side : { 8, 32, 128 }) {
+		auto t = now();
+		Grundy g(side, side);
+		double took = ms(t);
+		int zero = 0, most = 0;
+		for (int w = 1; w <= side; w++)
+			for (int h = 1; h <= side; h++) {
+				zero += g.of(w, h) == 0;
+				most = std::max(most, g.of(w, h));
+			}
+		std::printf("side %3d: %.3f ms, largest %d, lost pens %d of %d\n", side, took, most, zero, side * side);
+	}
+	int won = 0;
+	for (int s = 1; s <= 200; s++) {   // building anywhere, against the perfect rival
+		Shares game(16, s);
+		Rng rng(s * 31);
+		while (game.result == Playing) {
+			std::vector<PenCut> all = cutsOf(game.pens);
+			PenCut c = all[rng.below(int(all.size()))];
+			const Pen4 &p = game.pens[c.pen];
+			game.player = game.grid.cell(p.x + (c.vertical ? c.at - 1 : 0), p.y + (c.vertical ? 0 : c.at - 1));
+			game.vertical = c.vertical;
+			game.act();
+		}
+		won += game.result == Won;
+	}
+	std::printf("building anywhere against the perfect rival: won %d/200\n", won);
+}
+
+// A tower of unit boxes after ten seconds: how far the top has strayed.
+static void towers()
+{
+	std::printf("\n## Towers (height, warm, iterations: sag, sideways, ms a step)\n");
+	for (int n : { 6, 10, 16 })
+		for (bool warm : { true, false })
+			for (int iterations : { 5, 20, 80 }) {
+				World w;
+				w.warm = warm;
+				w.iterations = iterations;
+				w.boxes.push_back(Box(0, 0, 40, 0.5, 0));
+				for (int i = 0; i < n; i++) w.boxes.push_back(Box(0, 1 + i, 0.5, 0.5, 1));
+				auto t = now();
+				for (int k = 0; k < 600; k++) w.step(1.0 / 60);
+				double took = ms(t) / 600;
+				const Box &top = w.boxes.back();
+				std::printf("%2d %d %2d: sag %6.2f side %6.2f speed %.3f, %.4f ms\n", n, warm, iterations, n - top.p.y,
+				            std::fabs(top.p.x), w.speed(), took);
+			}
+}
+
+// Paper Round: what each way of ordering the houses costs.
+static void rounds(int side)
+{
+	std::printf("\n## Rounds (mean cost over 20 yards of side %d)\n", side);
+	double nearest = 0, annealed[4] = {}, downhillOnly[4] = {}, took[4] = {};
+	const int tries[4] = { 1000, 10000, 60000, 300000 };
+	for (int s = 1; s <= 20; s++) {
+		PaperRound game(side, s);
+		const Errands &e = game.errands;
+		std::vector<int> order;
+		std::vector<uint8_t> seen(e.n, 0);
+		for (int at = 0, k = 1; k < e.n; k++) {
+			int next = -1;
+			for (int i = 1; i < e.n; i++)
+				if (!seen[i] && (next < 0 || e.between(at, i) < e.between(at, next))) next = i;
+			seen[at = next] = 1;
+			order.push_back(next);
+		}
+		nearest += e.cost(order) / 20.0;
+		for (int k = 0; k < 4; k++)
+			for (bool hot : { true, false }) {
+				Rng rng(s * 97);
+				double start = hot ? game.grid.width() * 4.0 : 0;
+				Annealer a(e, start, std::pow(0.05 / (game.grid.width() * 4.0), 1.0 / tries[k]));
+				auto t = now();
+				for (int i = 0; i < tries[k]; i++) a.step(rng);
+				if (hot) took[k] += ms(t) / 20;
+				(hot ? annealed : downhillOnly)[k] += a.bestCost / 20.0;
+			}
+	}
+	std::printf("nearest house next: %.1f\n", nearest);
+	for (int k = 0; k < 4; k++)
+		std::printf("%6d changes: annealing %.1f, downhill only %.1f, %.1f ms\n", tries[k], annealed[k], downhillOnly[k], took[k]);
+}
+
 int main()
 {
 	paths();
@@ -657,4 +746,8 @@ int main()
 	raids();
 	ropes();
 	balanceLater();
+	sharesBench();
+	towers();
+	rounds(16);
+	rounds(64);
 }
