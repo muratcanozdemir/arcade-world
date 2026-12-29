@@ -32,7 +32,7 @@ have taken seconds.
 
 ## A world larger than the window
 
-The page shows at most 28 by 24 cells, with a camera that follows you, and a map
+The page shows at most 28 by 22 cells, fewer on a phone, with a camera that follows you, and a map
 of the whole world underneath at one pixel per cell. Only the visible cells are
 drawn.
 

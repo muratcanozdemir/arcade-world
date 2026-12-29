@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <set>
@@ -355,11 +356,251 @@ static void loadingbay()
 		}
 }
 
+static void tugofwar()
+{
+	// Pruning and remembering must not change the answer, only the work.
+	Rng rng(51);
+	Arena arena(8, 8);
+	AlphaBeta full, pruned, table;
+	full.prune = full.remember = false;
+	pruned.remember = false;
+	long whole = 0, cut = 0;
+	for (int t = 0; t < 60; t++) {
+		Dir options[4];
+		int n = arena.moves(options);
+		Dir d = n ? options[rng.below(n)] : NoDir;
+		// A move taken back leaves no trace.
+		Arena before = arena;
+		Arena::Undo u = arena.make(d);
+		arena.unmake(u);
+		CHECK(arena.hash == before.hash && arena.block == before.block && arena.turn == before.turn &&
+		      arena.pos[0] == before.pos[0] && arena.pos[1] == before.pos[1] && arena.score[0] == before.score[0]);
+		arena.make(d);
+		int value = full.search(arena, 6);
+		CHECK(pruned.search(arena, 6) == value);
+		CHECK(table.search(arena, 6) == value);
+		whole += full.visited;
+		cut += pruned.visited;
+		if (arena.score[0] >= arena.need || arena.score[1] >= arena.need) arena = Arena(8, 8);
+	}
+	CHECK(cut * 3 < whole);
+	// A block pushed into the top row counts for you.
+	Arena goal(8, 8);
+	std::fill(goal.block.begin(), goal.block.end(), uint8_t(0));
+	goal.block[goal.grid.cell(3, 6)] = 1;
+	goal.pos[0] = goal.grid.cell(3, 5);
+	goal.pos[1] = goal.grid.cell(0, 0);
+	goal.make(North);
+	CHECK(goal.score[0] == 1 && goal.score[1] == 0 && !goal.block[goal.grid.cell(3, 7)]);
+}
+
+static void smugglers()
+{
+	// At an equilibrium neither side gains by changing: what the best smuggler
+	// gets from this guard is what the best guard allows this smuggler.
+	for (int gates : { 3, 4 }) {
+		Cfr cfr(gates);
+		cfr.train(20000);
+		double search[4], go[2][4] = {};
+		for (int g = 0; g < gates; g++) {
+			search[g] = cfr.searches(g);
+			go[0][g] = cfr.goes(false, g);
+			go[1][g] = cfr.goes(true, g);
+		}
+		double high = cfr.bestSmuggler(search), low = cfr.bestGuard(go);
+		CHECK(high >= low - 1e-9 && high - low < 0.02);
+	}
+	// A habit costs more against a guard who studies it.
+	int total[2] = { 0, 0 };
+	for (uint32_t seed = 1; seed <= 50; seed++)
+		for (int reading = 0; reading < 2; reading++) {
+			Smugglers game(16, seed);
+			if (reading) game.mode();
+			while (game.result == Playing) game.cross(game.contraband ? 2 : 0);
+			total[reading] += game.score;
+		}
+	CHECK(total[1] < total[0]);
+}
+
+static bool inside(const std::vector<Point> &poly, double x, double y)
+{
+	bool in = false;
+	for (size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++)
+		if ((poly[i].y > y) != (poly[j].y > y) &&
+		    x < (poly[j].x - poly[i].x) * (y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
+			in = !in;
+	return in;
+}
+
+static void searchlights()
+{
+	// The polygon must hold the same cell centres as the direct test.
+	Rng rng(61);
+	int compared = 0, litCells = 0, wrong = 0;
+	for (int trial = 0; trial < 200; trial++) {
+		Grid g(16, 16);
+		for (int i = 0; i < 40; i++) g.setWall(rng.below(g.size()), Dir(rng.below(4)), true);
+		Lamp lamp = { rng.below(g.size()), rng.below(Lamp::Phases), 1 };
+		std::vector<Segment> walls = wallsNear(g, lamp.cell, Lamp::Reach + 1);
+		std::vector<Point> poly = litPolygon(g, lamp, 0);
+		poly.push_back({ double(g.x(lamp.cell)), double(g.y(lamp.cell)) });
+		for (int c = 0; c < g.size(); c++) {
+			double dx = g.x(c) - g.x(lamp.cell), dy = g.y(c) - g.y(lamp.cell), far = std::hypot(dx, dy);
+			// Leave out the apex, and what lies on an edge of the shape.
+			double off = std::fabs(std::remainder(std::atan2(dy, dx) - lamp.facing(0), 2 * M_PI));
+			if (c == lamp.cell || std::fabs(far - Lamp::Reach) < 0.1 || std::fabs(off - Lamp::Spread) < 0.03) continue;
+			bool direct = lights(g, lamp, 0, c, walls);
+			// A sight line through the very end of a wall counts as blocked, but
+			// a centre there is on the outline.
+			bool grazes = false;
+			for (const Segment &s : walls)
+				for (Point e : { s.a, s.b }) {
+					double ex = e.x - g.x(lamp.cell), ey = e.y - g.y(lamp.cell);
+					grazes |= far > 0 && std::fabs(ex * dy - ey * dx) / far < 1e-3 && ex * dx + ey * dy > 0 &&
+					          std::hypot(ex, ey) < far;
+				}
+			if (grazes) continue;
+			compared++;
+			litCells += direct;
+			wrong += inside(poly, g.x(c), g.y(c)) != direct;
+		}
+	}
+	CHECK(compared > 30000 && litCells > 1000 && wrong == 0);
+	// Every yard can be crossed unseen, in the number of turns promised.
+	for (int size : { 8, 16, 32 })
+		for (uint32_t seed = 1; seed <= 20; seed++) {
+			Searchlights game(size, seed);
+			std::vector<int> cells;
+			CHECK(game.route(cells) && int(cells.size()) == game.par);
+			for (int to : cells) {
+				Dir d = NoDir;
+				for (int i = 0; i < 4; i++)
+					if (game.grid.step(game.player, Dir(i)) == to) d = Dir(i);
+				if (d == NoDir) game.act();
+				else game.tick(d);
+			}
+			CHECK(game.result == Won);
+		}
+}
+
+static void cargo()
+{
+	// Domino tilings of a square board, a count known from elsewhere.
+	for (int side : { 4, 6 })
+		for (bool smallest : { true, false }) {
+			ExactCover table(side * side);
+			table.smallest = smallest;
+			int row = 0;
+			for (int c = 0; c < side * side; c++) {
+				if (c % side + 1 < side) table.add(row++, { c, c + 1 });
+				if (c / side + 1 < side) table.add(row++, { c, c + side });
+			}
+			CHECK(table.solve(1000000, 100000000) == (side == 4 ? 36 : 6728));
+			// The table is put back as it was.
+			CHECK(table.solve(1000000, 100000000) == (side == 4 ? 36 : 6728));
+		}
+	// Loading each crate where the solver says fills the truck.
+	for (int size : { 8, 16, 24 })
+		for (uint32_t seed = 1; seed <= 10; seed++) {
+			Cargo game(size, seed);
+			CHECK(game.finishable);
+			for (int i = 0; i < int(game.crates.size()) && game.result == Playing; i++) {
+				CHECK(game.finishable && game.plan[game.held] >= 0);
+				game.crates[game.held].shape = game.planShape[game.held];
+				game.cx0 = game.grid.x(game.plan[game.held]);
+				game.cy0 = game.grid.y(game.plan[game.held]);
+				game.act();
+			}
+			CHECK(game.result == Won);
+		}
+	// A crate set down on another takes that one up.
+	Cargo game(16, 2);
+	game.act();
+	int first = 0;
+	while (game.crates[first].at < 0) first++;
+	game.held = (first + 1) % int(game.crates.size());
+	game.cx0 = game.grid.x(game.crates[first].at) + game.crates[first].shape[0].first;
+	game.cy0 = game.grid.y(game.crates[first].at) + game.crates[first].shape[0].second;
+	game.crates[game.held].shape = { { 0, 0 } };
+	game.act();
+	CHECK(game.held == first && game.crates[first].at < 0);
+}
+
+// The mean fitness of the last five of twenty waves.
+static float raids(uint32_t seed, bool evolving)
+{
+	Infestation game(16, seed);
+	if (!evolving) game.mode();
+	float late = 0;
+	for (int w = 0; w < 20; w++) {
+		for (Pest &p : game.pests) {
+			p.cell = game.grid.cell(game.rng.below(16), 15);
+			while (!p.done) game.step(p);
+		}
+		game.food = 1000000;
+		game.wave = 1;
+		game.finishWave();
+		if (w >= 15) late += game.lastFitness() / 5;
+	}
+	return late;
+}
+
+static void infestation()
+{
+	float bred = 0, drawn = 0;
+	for (uint32_t seed = 1; seed <= 5; seed++) {
+		bred += raids(seed, true) / 5;
+		drawn += raids(seed, false) / 5;
+	}
+	CHECK(bred > drawn + 0.3f);
+}
+
+static void towline()
+{
+	// Every yard can be delivered by the careful route.
+	for (int size : { 16, 32, 64 })
+		for (uint32_t seed = 1; seed <= 10; seed++) {
+			TowLine game(size, seed);
+			std::vector<int> route = game.safeRoute();
+			size_t next = 0;
+			for (int t = 0; game.result == Playing && t < 4000; t++) {
+				Dir key = NoDir;
+				if (t % TowLine::Frames == 0 && next < route.size()) {
+					for (int d = 0; d < 4; d++)
+						if (game.grid.step(game.player, Dir(d)) == route[next]) key = Dir(d);
+					next++;
+				}
+				game.tick(key);
+			}
+			CHECK(game.result == Won);
+		}
+	// However it is driven, the rope keeps its length and stays out of the posts.
+	Rng rng(71);
+	for (uint32_t seed = 1; seed <= 10; seed++) {
+		TowLine game(16, seed);
+		std::fill(game.water.begin(), game.water.end(), uint8_t(0));
+		Dir key = North;
+		double longest = 0, nearest = 1;
+		for (int t = 0; t < 1200 && game.result == Playing; t++) {
+			if (rng.below(12) == 0) key = Dir(rng.below(4));
+			game.tick(key);
+			longest = std::max(longest, game.rope.length());
+			for (size_t i = 1; i < game.rope.beads.size(); i++)
+				for (int c = 0; c < game.grid.size(); c++)
+					if (game.post[c])
+						nearest = std::min(nearest, std::hypot(game.rope.beads[i].x - game.grid.x(c), game.rope.beads[i].y - game.grid.y(c)));
+		}
+		CHECK(longest < 1.1 * Rope::Links * Rope::Link);
+		CHECK(nearest > 0.4);
+	}
+}
+
 static void games()
 {
 	Rng keys(13);
 	Frame frame;
-	for (const char *name : { "traffic", "bonk", "sheepdog", "turfwar", "deadcalm", "lockdown", "nightwatch", "gasleak", "blackice", "loadingbay" }) {
+	for (const char *name : { "traffic", "bonk", "sheepdog", "turfwar", "deadcalm", "lockdown", "nightwatch", "gasleak", "blackice", "loadingbay",
+	                          "tugofwar", "smugglers", "searchlights", "cargo", "infestation", "towline" }) {
 		for (int size : { 8, 16, 64, 256 }) {
 			std::unique_ptr<Game> game = makeGame(name, size, 1);
 			if (std::string(name) == "turfwar") static_cast<TurfWar *>(game.get())->iterations = 100;
@@ -369,6 +610,7 @@ static void games()
 				game->overlay = i > ticks / 2;
 				game->tick(Dir(keys.below(5) - 1));
 				if (keys.below(10) == 0) game->act();
+				if (keys.below(10) == 0) game->rotate();
 				if (i % 4 == 0 || size < 64) game->frame(frame);
 			}
 			CHECK(frame.walls.size() == size_t(game->grid.size()));
@@ -408,6 +650,12 @@ int main()
 	gasleak();
 	blackice();
 	loadingbay();
+	tugofwar();
+	smugglers();
+	searchlights();
+	cargo();
+	infestation();
+	towline();
 	games();
 	std::printf(failures ? "%d failures\n" : "all tests passed\n", failures);
 	return failures != 0;

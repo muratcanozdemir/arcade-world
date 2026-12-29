@@ -8,8 +8,10 @@ namespace arcade {
 
 enum Result { Playing = 0, Won = 1, Lost = 2 };
 enum Colour { Yellow, Red, Blue, Green, Grey, White };
-enum Floor : uint8_t { Plain, Pen, YourFence, RivalFence, Water, Gas, Seen, Vault, Barricade };
-enum Mark { Tint, Dot, Line, Ring, Text };
+// Crate0 is the first of six colours, for crates that lie side by side.
+enum Floor : uint8_t { Plain, Pen, YourFence, RivalFence, Water, Gas, Seen, Vault, Barricade, Lit, Crate0 };
+// A Fan is the apex of a filled shape; the Vertex marks after it go round it.
+enum Mark { Tint, Dot, Line, Ring, Text, Fan, Vertex };
 
 struct Frame {
 	std::vector<uint8_t> floor;   // a Floor per cell
@@ -40,6 +42,7 @@ public:
 	virtual void tick(Dir key) = 0;
 	virtual void mode() {}
 	virtual void act() {}   // the space bar
+	virtual void rotate() {}   // the T key
 
 	void frame(Frame &f)
 	{

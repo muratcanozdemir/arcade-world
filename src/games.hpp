@@ -9,6 +9,12 @@
 #include "loadingbay.hpp"
 #include "game.hpp"
 #include "maze.hpp"
+#include "cargo.hpp"
+#include "infestation.hpp"
+#include "searchlights.hpp"
+#include "smugglers.hpp"
+#include "towline.hpp"
+#include "tugofwar.hpp"
 #include "mcts.hpp"
 #include "path.hpp"
 
@@ -359,6 +365,12 @@ inline std::unique_ptr<Game> makeGame(const std::string &name, int size, uint32_
 	if (name == "gasleak") return std::unique_ptr<Game>(new GasLeak(size, seed));
 	if (name == "blackice") return std::unique_ptr<Game>(new BlackIce(size, seed));
 	if (name == "loadingbay") return std::unique_ptr<Game>(new LoadingBay(size, seed));
+	if (name == "tugofwar") return std::unique_ptr<Game>(new TugOfWar(size, seed));
+	if (name == "smugglers") return std::unique_ptr<Game>(new Smugglers(size, seed));
+	if (name == "searchlights") return std::unique_ptr<Game>(new Searchlights(size, seed));
+	if (name == "cargo") return std::unique_ptr<Game>(new Cargo(size, seed));
+	if (name == "infestation") return std::unique_ptr<Game>(new Infestation(size, seed));
+	if (name == "towline") return std::unique_ptr<Game>(new TowLine(size, seed));
 	return std::unique_ptr<Game>(new Traffic(size, seed));
 }
 

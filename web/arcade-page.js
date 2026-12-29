@@ -19,10 +19,23 @@ const GAMES = {
                help: 'Cross to the green flag. On ice a step sometimes slips sideways. Blue is water.' },
   loadingbay: { size: 16, rate: 8, step: true, mode: true, act: 'Wait',
                help: 'Order each robot in turn (the ringed one) to its numbered ring. Space makes it wait. They move together and must not collide.' },
+  tugofwar:  { size: 8, min: 8, max: 16, rate: 8, step: true, mode: true,
+               help: 'Push the brown blocks into the green row at the top. The red robot pushes them down into the red one.' },
+  smugglers: { size: 16, max: 24, rate: 8, step: true, mode: true,
+               help: 'Walk to a gate to cross. Its number is what contraband pays there. With straw, you gain if searched.' },
+  searchlights: { size: 16, max: 64, rate: 8, step: true, mode: true, act: 'Wait',
+               help: 'Reach the tan corner without standing in the light. The lamps turn after each move. Space waits.' },
+  cargo:     { size: 16, min: 8, max: 24, rate: 8, step: true, mode: true, act: 'Place', turn: true,
+               help: 'Fill the truck. Arrows move the crate, T turns it (four turns pick the next). Space sets it down or lifts one under it.' },
+  infestation: { size: 16, max: 64, rate: 8, live: true, mode: true, act: 'Trap',
+               help: 'Keep the pests from the tan larder. Space sets a trap where you stand.' },
+  towline:   { size: 16, max: 64, rate: 30, live: true, mode: true,
+               help: 'Drag the green load to the tan pad. The rope catches on posts, and the load must stay out of the water.' },
 };
 const TILE = 24, VIEW_W = 28, VIEW_H = 22;
 const COLOURS = ['#fd0', '#e33', '#46f', '#1a3', '#888', '#fff'];
-const FLOORS = [null, '#d9c59a', '#ffe58a', '#f4a3a3', '#5b9bd5', '#7a9a2e', '#f3f0e6', '#b9a3e3', '#8b5a2b'];
+const FLOORS = [null, '#d9c59a', '#ffe58a', '#f4a3a3', '#5b9bd5', '#7a9a2e', '#f3f0e6', '#b9a3e3', '#8b5a2b', '#fff3b0',
+  '#c9894a', '#6f9e6f', '#7d8fc9', '#c96f7d', '#b7a14a', '#8c7bb0'];
 const KEYS = { ArrowRight: 0, ArrowLeft: 1, ArrowUp: 2, ArrowDown: 3 };
 // A finger has no arrow keys: a touch screen gets buttons and a board that fits it.
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -41,8 +54,9 @@ function call(name, ...args) { return Module['_' + name](...args); }
 function newGame() {
   if (!ready) return;
   const name = $('game').value, info = GAMES[name];
-  for (const o of $('size').options) o.disabled = Number(o.value) > (info.max || 256);
-  if (Number($('size').value) > (info.max || 256)) $('size').value = String(info.max);
+  const min = info.min || 16, max = info.max || 256;
+  for (const o of $('size').options) o.disabled = Number(o.value) < min || Number(o.value) > max;
+  if ($('size').selectedOptions[0].disabled) $('size').value = String(info.size);
   const bytes = new TextEncoder().encode(name + '\0');
   const ptr = Module._malloc(bytes.length);
   Module.HEAPU8.set(bytes, ptr);
@@ -51,9 +65,12 @@ function newGame() {
   Module._free(ptr);
   call('setOverlay', $('overlay').checked ? 1 : 0);
   $('mode').hidden = !info.mode;
-  $('help').textContent = TOUCH ? info.help.replace('Space', `The ${info.act} button`) : info.help;
+  $('help').textContent = TOUCH && info.act
+    ? info.help.replace('Space', `The ${info.act} button`).replace(/\bT turns/, 'The Turn button turns')
+    : info.help;
   $('act').textContent = info.act || '';
   $('act').hidden = !info.act;
+  $('turn').hidden = !(TOUCH && info.turn);
   latched = held = -1;
   started = !info.live;
   clearInterval(timer);
@@ -126,6 +143,15 @@ function draw() {
   const sprites = floats(call('spriteData'), call('spriteLength'));
   const marks = floats(call('markData'), call('markLength'));
   const mid = TILE / 2;
+  // Filled shapes lie under the other marks.
+  ctx.fillStyle = 'rgba(255,200,0,0.3)';
+  for (let i = 0; i < marks.length; i += 5) {
+    if (marks[i] !== 5) continue;
+    ctx.beginPath();
+    ctx.moveTo(px(marks[i + 1]) + mid, py(marks[i + 2]) + mid);
+    for (let k = i + 5; marks[k] === 6; k += 5) ctx.lineTo(px(marks[k + 1]) + mid, py(marks[k + 2]) + mid);
+    ctx.fill();
+  }
   for (let i = 0; i < marks.length; i += 5) {
     const [kind, x, y, a, b] = marks.subarray(i, i + 5);
     const X = px(x) + mid, Y = py(y) + mid;
@@ -167,7 +193,8 @@ function drawMini(w, h, floors, sprites, left, bottom, vw, vh) {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const image = mini.createImageData(w, h);
   const rgb = [[220, 220, 220], [217, 197, 154], [255, 200, 0], [220, 60, 60], [91, 155, 213],
-    [122, 154, 46], [250, 248, 240], [185, 163, 227], [139, 90, 43]];
+    [122, 154, 46], [250, 248, 240], [185, 163, 227], [139, 90, 43], [255, 243, 176],
+    [201, 137, 74], [111, 158, 111], [125, 143, 201], [201, 111, 125], [183, 161, 74], [140, 123, 176]];
   const put = (x, y, c) => image.data.set([...c, 255], ((h - 1 - y) * w + x) * 4);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) put(x, y, rgb[Module.HEAPU8[floors + y * w + x]]);
@@ -188,6 +215,7 @@ function press(dir) {
 function release(dir) { if (held === dir) held = -1; }
 
 function act() { if (ready) { started = true; call('act'); draw(); } }
+function rotate() { if (ready) { started = true; call('rotate'); draw(); } }
 function toggleMode() { if (ready && !$('mode').hidden) { call('toggleMode'); draw(); } }
 function toggleOverlay() { if (ready) { call('setOverlay', $('overlay').checked ? 1 : 0); draw(); } }
 
@@ -212,7 +240,8 @@ addEventListener('keydown', e => {
   } else if (e.key === ' ') {
     e.preventDefault();   // nor must space press a button or open a list
     if (!e.repeat) act();
-  } else if (e.key === 'r' || e.key === 'R') newGame();
+  } else if (e.key === 't' || e.key === 'T') rotate();
+  else if (e.key === 'r' || e.key === 'R') newGame();
   else if (e.key === 'f' || e.key === 'F') toggleMode();
   else if (e.key === 'o' || e.key === 'O') { $('overlay').checked = !$('overlay').checked; toggleOverlay(); }
 });
@@ -230,6 +259,7 @@ if (TOUCH) {
   for (const e of [$('again'), $('mode'), $('overlay').parentNode])
     e.lastChild.textContent = e.lastChild.textContent.replace(/ \([ROF]\)/, '');
 }
+$('turn').addEventListener('click', rotate);
 for (const button of $('pad').querySelectorAll('button')) {
   const dir = button.dataset.dir === undefined ? -1 : Number(button.dataset.dir);
   const down = () => dir < 0 ? act() : press(dir);
