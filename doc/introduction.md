@@ -19,6 +19,9 @@ game is built around one technique, plays in the page, and can show it at work.
 | | [Bonk](bonk.md) | find a flag in a maze you cannot see | Wilson's uniform mazes |
 | many movers | [Sheepdog](sheepdog.md) | herd sheep into a pen | flocking with a spatial hash |
 
+On a phone or tablet, arrow buttons appear under the board. The middle one
+does what the text calls **Space**.
+
 The games are written in C++17 and compiled to WebAssembly. Their rules and
 algorithms know nothing of the browser, so they are tested and measured as an
 ordinary native program. The code in these pages is included from the source
