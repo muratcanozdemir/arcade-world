@@ -1,18 +1,23 @@
 # Arcade World
 
-Five small games on a walled grid of up to 256 by 256 cells, each built around
-one algorithm, written in C++ and played in the browser. Each game can draw its
-algorithm at work.
+A tour of game algorithms: ten small games on a walled grid of up to 256 by 256
+cells, each built around a different technique, written in C++ and played in the
+browser. Each game can show its algorithm at work.
 
 **[Read the book and play](https://muratcanozdemir.github.io/arcade-world/)**
 
-| Game | You | Algorithm |
-|---|---|---|
-| Traffic Jam | trick the cars that chase you into crashing | A* and a breadth-first flow field |
-| Bonk | find a flag in a maze you cannot see | Wilson's uniform mazes |
-| Sheepdog | herd sheep into a pen | flocking with a spatial hash |
-| Paperwork | race a rival to every desk | nearest neighbour and 2-opt |
-| Turf War | fence a robot in before it fences you in | Monte Carlo tree search |
+| Family | Game | You | Algorithm |
+|---|---|---|---|
+| search and planning | Traffic Jam | trick the cars that chase you into crashing | A* and a breadth-first flow field |
+| | Loading Bay | route robots that must not collide | conflict-based search |
+| opponents | Turf War | fence a robot in before it fences you in | Monte Carlo tree search |
+| | Night Watch | catch a thief who plays perfectly | retrograde analysis |
+| not knowing | Dead Calm | hunt a submarine by noisy sonar | particle and Bayes filters |
+| | Gas Leak | walk past gas you cannot see | constraint propagation and model counting |
+| chance and learning | Black Ice | cross ice that makes you slip | value iteration and Q-learning |
+| graphs | Lockdown | seal a vault with few barricades | maximum flow and minimum cut |
+| | Bonk | find a flag in a maze you cannot see | Wilson's uniform mazes |
+| many movers | Sheepdog | herd sheep into a pen | flocking with a spatial hash |
 
 ## Building
 
@@ -35,7 +40,7 @@ python3 -m http.server --bind 127.0.0.1 --directory book
 | Directory | What is in it |
 |---|---|
 | `src/` | the grid, the algorithms and the game rules, with no browser code |
-| `web/` | the page that draws the five games |
+| `web/` | the page that draws the games |
 | `snake/` | the Snake game of 2011 and the robots it runs on |
 | `tests/` | the tests and the benchmark |
 | `doc/` | the book |

@@ -1,6 +1,6 @@
 [book]
 title = "Arcade World"
-description = "Five small games on a grid, and the algorithm inside each"
+description = "A tour of game algorithms in ten small games"
 authors = ["Murat Can Ozdemir"]
 language = "en"
 src = "doc"

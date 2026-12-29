@@ -1,79 +1,18 @@
-// The five games. No browser code here: the page calls tick() and draws a Frame.
+// The games. No browser code here: the page calls tick() and draws a Frame.
 #pragma once
-#include <memory>
-#include <string>
 #include "boids.hpp"
+#include "deadcalm.hpp"
+#include "lockdown.hpp"
+#include "nightwatch.hpp"
+#include "gasleak.hpp"
+#include "blackice.hpp"
+#include "loadingbay.hpp"
+#include "game.hpp"
 #include "maze.hpp"
 #include "mcts.hpp"
 #include "path.hpp"
-#include "tour.hpp"
 
 namespace arcade {
-
-enum Result { Playing = 0, Won = 1, Lost = 2 };
-enum Colour { Yellow, Red, Blue, Green, Grey, White };
-enum Mark { Tint, Dot, Line, Ring, Text };
-
-struct Frame {
-	std::vector<uint8_t> floor;   // 0 plain, 1 pen, 2 your fence, 3 rival fence
-	std::vector<uint8_t> walls;   // bit per side, as in Grid
-	std::vector<float> sprites;   // x, y, colour, direction
-	std::vector<float> marks;     // kind, x, y, a, b
-	void sprite(float x, float y, int colour, int dir)
-	{
-		sprites.insert(sprites.end(), { x, y, float(colour), float(dir) });
-	}
-	void mark(int kind, float x, float y, float a = 0, float b = 0)
-	{
-		marks.insert(marks.end(), { float(kind), x, y, a, b });
-	}
-};
-
-class Game {
-public:
-	Grid grid;
-	Rng rng;
-	Result result = Playing;
-	bool overlay = false;
-	std::string status;
-	int focus = 0;   // the cell the camera follows
-
-	Game(int w, int h, uint32_t seed) : grid(w, h), rng(seed) {}
-	virtual ~Game() {}
-	virtual void tick(Dir key) = 0;
-	virtual void mode() {}
-
-	void frame(Frame &f)
-	{
-		f.floor.assign(grid.size(), 0);
-		f.walls.resize(grid.size());
-		for (int c = 0; c < grid.size(); c++) f.walls[c] = grid.mask(c);
-		f.sprites.clear();
-		f.marks.clear();
-		draw(f);
-	}
-
-protected:
-	virtual void draw(Frame &f) = 0;
-	float cx(int c) const { return float(grid.x(c)); }
-	float cy(int c) const { return float(grid.y(c)); }
-
-	// Short random walls, for the games that want cover.
-	void scatter(int count)
-	{
-		for (int i = 0; i < count; i++) {
-			int c = rng.below(grid.size());
-			Dir side = Dir(rng.below(4));
-			int length = 1 + rng.below(4);
-			for (int k = 0; k < length; k++) {
-				grid.setWall(c, side, true);
-				int x = grid.x(c) + (side >= North), y = grid.y(c) + (side < North);
-				if (x >= grid.width() || y >= grid.height()) break;
-				c = grid.cell(x, y);
-			}
-		}
-	}
-};
 
 // ---------------------------------------------------------------- Traffic Jam
 class Traffic : public Game {
@@ -357,70 +296,6 @@ private:
 	}
 };
 
-// ----------------------------------------------------------------- Paperwork
-class Paperwork : public Game {
-public:
-	int you, rival;
-	std::vector<int> yours, route;   // desks you still owe, and the rival's plan
-
-	Paperwork(int size, uint32_t seed) : Game(size, size, seed)
-	{
-		you = rival = grid.cell(grid.width() / 2, grid.height() / 2);
-		int want = std::max(6, std::min(40, grid.width()));
-		while (int(yours.size()) < want) {
-			int c = rng.below(grid.size());
-			if (c != you && std::find(yours.begin(), yours.end(), c) == yours.end()) yours.push_back(c);
-		}
-		route = nearestNeighbour(grid, rival, yours);
-		focus = you;
-		describe();
-	}
-
-	void tick(Dir key) override
-	{
-		if (result != Playing) return;
-		if (key != NoDir && grid.step(you, key) >= 0) you = grid.step(you, key);
-		focus = you;
-		yours.erase(std::remove(yours.begin(), yours.end(), you), yours.end());
-		if (yours.empty()) {
-			result = Won;
-		} else if (++ticks % 12) {   // the rival rests one tick in twelve
-			twoOptStep(grid, rival, route);
-			int to = route.front();
-			Dir d = grid.x(to) != grid.x(rival) ? (grid.x(to) > grid.x(rival) ? East : West)
-			                                    : (grid.y(to) > grid.y(rival) ? North : South);
-			rival = grid.step(rival, d);
-			if (rival == to) route.erase(route.begin());
-			if (route.empty()) result = Lost;
-		}
-		describe();
-	}
-
-protected:
-	void draw(Frame &f) override
-	{
-		if (overlay) {
-			int at = rival;
-			for (int c : route) {
-				f.mark(Line, cx(at), cy(at), cx(c), cy(c));
-				at = c;
-			}
-		}
-		for (int c : route) f.mark(Ring, cx(c), cy(c), 0.45f);
-		for (int c : yours) f.mark(Dot, cx(c), cy(c), 0.25f);
-		f.sprite(cx(rival), cy(rival), Blue, NoDir);
-		f.sprite(cx(you), cy(you), Yellow, NoDir);
-	}
-
-private:
-	long ticks = 0;
-	void describe()
-	{
-		status = "You: " + std::to_string(yours.size()) + " desks left. Rival: " + std::to_string(route.size()) +
-		         ", by a route " + std::to_string(routeLength(grid, rival, route)) + " steps long.";
-	}
-};
-
 // ------------------------------------------------------------------ Turf War
 class TurfWar : public Game {
 public:
@@ -477,8 +352,13 @@ inline std::unique_ptr<Game> makeGame(const std::string &name, int size, uint32_
 {
 	if (name == "bonk") return std::unique_ptr<Game>(new Bonk(size, seed));
 	if (name == "sheepdog") return std::unique_ptr<Game>(new Sheepdog(size, seed));
-	if (name == "paperwork") return std::unique_ptr<Game>(new Paperwork(size, seed));
 	if (name == "turfwar") return std::unique_ptr<Game>(new TurfWar(size, seed));
+	if (name == "deadcalm") return std::unique_ptr<Game>(new DeadCalm(size, seed));
+	if (name == "lockdown") return std::unique_ptr<Game>(new Lockdown(size, seed));
+	if (name == "nightwatch") return std::unique_ptr<Game>(new NightWatch(size, seed));
+	if (name == "gasleak") return std::unique_ptr<Game>(new GasLeak(size, seed));
+	if (name == "blackice") return std::unique_ptr<Game>(new BlackIce(size, seed));
+	if (name == "loadingbay") return std::unique_ptr<Game>(new LoadingBay(size, seed));
 	return std::unique_ptr<Game>(new Traffic(size, seed));
 }
 

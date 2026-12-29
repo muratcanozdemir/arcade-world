@@ -7,13 +7,33 @@
 - [The world](world.md)
 - [Running it yourself](running.md)
 
-# The games
+# Search and planning
 
 - [Traffic Jam: A* and flow fields](traffic.md)
-- [Bonk: Wilson's mazes](bonk.md)
-- [Sheepdog: flocking and spatial hashing](sheepdog.md)
-- [Paperwork: routes and 2-opt](paperwork.md)
+- [Loading Bay: conflict-based search](loadingbay.md)
+
+# Playing against an opponent
+
 - [Turf War: Monte Carlo tree search](turfwar.md)
+- [Night Watch: retrograde analysis](nightwatch.md)
+
+# Not knowing
+
+- [Dead Calm: particle filters](deadcalm.md)
+- [Gas Leak: constraints and counting](gasleak.md)
+
+# Chance and learning
+
+- [Black Ice: value iteration and Q-learning](blackice.md)
+
+# Graphs
+
+- [Lockdown: minimum cuts](lockdown.md)
+- [Bonk: Wilson's mazes](bonk.md)
+
+# Many movers
+
+- [Sheepdog: flocking and spatial hashing](sheepdog.md)
 
 # Where it began
 
