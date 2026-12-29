@@ -1,4 +1,4 @@
-// The page's side of the five games. All the rules are in ../src.
+// The page's side of the games. All the rules are in ../src.
 #include <emscripten.h>
 #include "games.hpp"
 
@@ -14,6 +14,7 @@ EMSCRIPTEN_KEEPALIVE void start(const char *name, int size, unsigned seed)
 	game = makeGame(name, size, seed);
 }
 EMSCRIPTEN_KEEPALIVE void tick(int key) { game->tick(Dir(key)); }
+EMSCRIPTEN_KEEPALIVE void act() { game->act(); }
 EMSCRIPTEN_KEEPALIVE void toggleMode() { game->mode(); }
 EMSCRIPTEN_KEEPALIVE void setOverlay(int on) { game->overlay = on != 0; }
 EMSCRIPTEN_KEEPALIVE void build() { game->frame(frame); }

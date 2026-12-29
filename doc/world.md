@@ -22,9 +22,9 @@ address of the [player](play/arcade/index.html) to play one maze again.
 
 ## Ticks and frames
 
-A game has one operation that changes it, `tick(key)`, and one that describes
-it, `frame()`. The page calls them in turn, a few times a second. Everything
-moves in `tick` and is drawn once afterwards.
+A game changes by `tick(key)`, or by `act()` when the space bar is pressed, and
+describes itself by `frame()`. The page calls `tick` a few times a second.
+Everything moves in one of those two and is drawn once afterwards.
 
 The 2011 engine did it differently: each robot's move slept for a moment and then
 redrew the whole world. That suits one snake. With sixty cars, one round would

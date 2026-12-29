@@ -2,17 +2,22 @@
 
 Arcade World grew out of Robot World, which began in 2011 as the setting of an exercise in a first programming
 course: robots on a grid of 16 by 16 cells, with walls and things to pick up.
-This book takes the grid, makes it as large as 256 by 256, and puts five small
-games on it. Each game is built around one algorithm, plays in the page, and
-can draw that algorithm at work.
+This book takes the grid, makes it as large as 256 by 256, and puts ten small
+games on it, to show the range of algorithms that games can be built from. Each
+game is built around one technique, plays in the page, and can show it at work.
 
-| Game | You | The algorithm |
-|---|---|---|
-| [Traffic Jam](traffic.md) | trick the cars that chase you into crashing | A* and a breadth-first flow field |
-| [Bonk](bonk.md) | find a flag in a maze you cannot see | Wilson's uniform mazes |
-| [Sheepdog](sheepdog.md) | herd sheep into a pen | flocking, with a spatial hash |
-| [Paperwork](paperwork.md) | race a rival to every desk | nearest neighbour and 2-opt |
-| [Turf War](turfwar.md) | fence a robot in before it fences you in | Monte Carlo tree search |
+| Family | Game | You | Algorithm |
+|---|---|---|---|
+| search and planning | [Traffic Jam](traffic.md) | trick the cars that chase you into crashing | A* and a breadth-first flow field |
+| | [Loading Bay](loadingbay.md) | route robots that must not collide | conflict-based search |
+| opponents | [Turf War](turfwar.md) | fence a robot in before it fences you in | Monte Carlo tree search |
+| | [Night Watch](nightwatch.md) | catch a thief who plays perfectly | retrograde analysis |
+| not knowing | [Dead Calm](deadcalm.md) | hunt a submarine by noisy sonar | particle and Bayes filters |
+| | [Gas Leak](gasleak.md) | walk past gas you cannot see | constraint propagation and model counting |
+| chance and learning | [Black Ice](blackice.md) | cross ice that makes you slip | value iteration and Q-learning |
+| graphs | [Lockdown](lockdown.md) | seal a vault with few barricades | maximum flow and minimum cut |
+| | [Bonk](bonk.md) | find a flag in a maze you cannot see | Wilson's uniform mazes |
+| many movers | [Sheepdog](sheepdog.md) | herd sheep into a pen | flocking with a spatial hash |
 
 The games are written in C++17 and compiled to WebAssembly. Their rules and
 algorithms know nothing of the browser, so they are tested and measured as an
