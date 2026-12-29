@@ -400,6 +400,245 @@ static void balance()
 	}
 }
 
+// ---- the six later games ----
+static void tugs()
+{
+	std::printf("\n## Tug of War: positions searched and ms, mean over 30 positions of a game, side 8\n");
+	std::vector<Arena> seen;
+	TugOfWar game(8, 1);
+	AlphaBeta player;
+	for (int t = 0; t < 30 && game.result == Playing; t++) {
+		seen.push_back(game.arena);
+		Dir d = NoDir;
+		player.search(game.arena, 5, &d);
+		game.tick(d);
+	}
+	for (int depth : { 5, 7, 9, 11 }) {
+		struct { const char *name; bool prune, remember; } kinds[] = {
+			{ "minimax", false, false }, { "alpha-beta", true, false }, { "with table", true, true } };
+		for (auto &k : kinds) {
+			AlphaBeta search;
+			search.prune = k.prune;
+			search.remember = k.remember;
+			long visited = 0;
+			auto t = now();
+			for (Arena a : seen) {
+				search.search(a, depth);
+				visited += search.visited;
+			}
+			std::printf("depth %2d %-10s: %9ld positions, %8.2f ms\n", depth, k.name, visited / long(seen.size()), ms(t) / double(seen.size()));
+		}
+	}
+}
+
+static void guards()
+{
+	std::printf("\n## Smugglers: what is left to gain against the average strategies\n");
+	for (int rounds : { 10, 100, 1000, 10000 }) {
+		Cfr cfr(3);
+		cfr.train(rounds);
+		double search[4], go[2][4] = {};
+		for (int g = 0; g < 3; g++) {
+			search[g] = cfr.searches(g);
+			go[0][g] = cfr.goes(false, g);
+			go[1][g] = cfr.goes(true, g);
+		}
+		std::printf("%5d rounds: smuggler %.3f, guard holds to %.3f, gap %.3f\n", rounds, cfr.bestSmuggler(search),
+		            cfr.bestGuard(go), cfr.bestSmuggler(search) - cfr.bestGuard(go));
+	}
+	Cfr cfr(3);
+	cfr.train(10000);
+	for (int g = 0; g < 3; g++)
+		std::printf("gate %d: straw %.2f, contraband %.2f, searched %.2f\n", g + 1, cfr.goes(false, g), cfr.goes(true, g), cfr.searches(g));
+}
+
+static void lamps()
+{
+	std::printf("\n## Searchlights: lamps, turns across, ms to build and to draw every polygon\n");
+	for (int side : { 16, 32, 64 }) {
+		double count = 0, par = 0, build = 0, draw = 0;
+		for (int s = 1; s <= 20; s++) {
+			auto t = now();
+			Searchlights game(side, s);
+			build += ms(t);
+			count += double(game.lamps.size());
+			par += game.par;
+			t = now();
+			for (const Lamp &l : game.lamps) litPolygon(game.grid, l, 0);
+			draw += ms(t);
+		}
+		std::printf("side %2d: %.1f lamps, %.0f turns, build %.1f ms, polygons %.2f ms\n", side, count / 20, par / 20, build / 20, draw / 20);
+	}
+}
+
+static void loads()
+{
+	std::printf("\n## Cargo: rows tried to find one loading of an empty truck, 20 trucks\n");
+	for (int side : { 8, 16, 24 })
+		for (bool smallest : { true, false }) {
+			long visited = 0, gaveUp = 0;
+			auto t = now();
+			for (int s = 1; s <= 20; s++) {
+				Cargo game(side, s);
+				game.heuristic = smallest;
+				game.judge();
+				visited += game.visited;
+				gaveUp += game.unknown;
+			}
+			std::printf("size %2d, %-14s: %7ld rows, %.2f ms, gave up %ld\n", side, smallest ? "fewest first" : "in order",
+			            visited / 20, ms(t) / 20, gaveUp);
+		}
+}
+
+// Set traps on every other cell before the larder, nearest first.
+static void trapper(Infestation &game)
+{
+	int mid = game.grid.width() / 2;
+	for (int t = 0; t < 40000 && game.result == Playing; t++) {
+		std::vector<int> d = distances(game.grid, game.player);
+		int next = -1;
+		for (int y = 1; y < 6; y++)
+			for (int dx = -3; dx <= 3; dx++) {
+				int c = game.grid.cell(mid + dx, y);
+				if (((y + dx) & 1) && !game.trap[c] && (next < 0 || d[c] < d[next])) next = c;
+			}
+		Dir key = NoDir;
+		if (game.stock && next >= 0) {
+			if (next == game.player) game.act();
+			else key = downhill(game.grid, distances(game.grid, next), game.player);
+		}
+		game.tick(key);
+	}
+}
+
+static void raids()
+{
+	std::printf("\n## Infestation: a fixed trapper against bred and random waves (won of 20, mean wave)\n");
+	for (bool evolving : { true, false }) {
+		int won = 0, waves = 0;
+		for (int s = 1; s <= 20; s++) {
+			Infestation game(16, s);
+			if (!evolving) game.mode();
+			trapper(game);
+			won += game.result == Won;
+			waves += game.wave;
+		}
+		std::printf("%-7s: %2d/20, wave %.1f\n", evolving ? "bred" : "random", won, waves / 20.0);
+	}
+}
+
+static void ropes()
+{
+	std::printf("\n## Tow Line: longest and mean rope length by passes, 10 yards of erratic driving\n");
+	for (int passes : { 1, 12, 40, 80 }) {
+		Rng rng(71);
+		double longest = 0, sum = 0, time = 0;
+		long ticks = 0;
+		for (int s = 1; s <= 10; s++) {
+			TowLine game(16, s);
+			game.rope.passes = passes;
+			std::fill(game.water.begin(), game.water.end(), uint8_t(0));
+			Dir key = North;
+			auto t = now();
+			for (int i = 0; i < 1200 && game.result == Playing; i++, ticks++) {
+				if (rng.below(12) == 0) key = Dir(rng.below(4));
+				game.tick(key);
+				double r = game.rope.length() / (Rope::Links * Rope::Link);
+				longest = std::max(longest, r);
+				sum += r;
+			}
+			time += ms(t);
+		}
+		std::printf("%2d passes: longest %.3f, mean %.3f, %.4f ms a tick\n", passes, longest, sum / double(ticks), time / double(ticks));
+	}
+	int won[2] = {};
+	for (int careful = 0; careful < 2; careful++)
+		for (int s = 1; s <= 20; s++) {
+			TowLine game(16, s);
+			std::vector<int> route = game.safeRoute();
+			int beyond = route.empty() ? game.goal : route.back();
+			size_t next = 0;
+			for (int t = 0; t < 4000 && game.result == Playing; t++) {
+				Dir key = NoDir;
+				if (t % TowLine::Frames == 0) {
+					if (careful && next < route.size()) {
+						for (int d = 0; d < 4; d++)
+							if (game.grid.step(game.player, Dir(d)) == route[next]) key = Dir(d);
+						next++;
+					} else if (!careful) {   // the shortest way past the pad, whatever is near it
+						Grid g = game.grid;
+						for (int c = 0; c < g.size(); c++)
+							if (!game.clear(c))
+								for (int d = 0; d < 4; d++) g.setWall(c, Dir(d), true);
+						key = downhill(g, distances(g, beyond), game.player);
+					}
+				}
+				game.tick(key);
+			}
+			won[careful] += game.result == Won;
+		}
+	std::printf("driver, shortest way %d/20, wide of everything %d/20\n", won[0], won[1]);
+}
+
+static void balanceLater()
+{
+	std::printf("\n## The later games\n");
+	for (int side : { 8, 16 })
+		for (int rival : { 3, 7 })
+			for (int depth : { 3, 7, 9 }) {   // Tug of War: search, with one move in ten at random.
+				int won = 0;
+				for (int s = 1; s <= 20; s++) {
+					TugOfWar game(side, s);
+					game.depth = rival;
+					AlphaBeta player;
+					Rng rng(s * 97 + depth);
+					for (int t = 0; t < 400 && game.result == Playing; t++) {
+						Dir options[4], d = NoDir;
+						int n = game.arena.moves(options);
+						if (rng.below(10) == 0) d = options[rng.below(n)];
+						else player.search(game.arena, depth, &d);
+						game.tick(d);
+					}
+					won += game.result == Won;
+				}
+				std::printf("tug side %2d, rival %d, player %d: %2d/20\n", side, rival, depth, won);
+			}
+	for (bool reading : { false, true })
+		for (bool habit : { false, true }) {   // Smugglers: the equilibrium mix, or one gate per load.
+			int won = 0;
+			double score = 0;
+			for (int s = 1; s <= 2000; s++) {
+				Smugglers game(16, s);
+				if (reading) game.mode();
+				Rng rng(s * 31);
+				while (game.result == Playing) {
+					int gate = game.contraband ? 2 : 0;
+					if (!habit) {
+						double x = rng.below(10000) / 10000.0, sum = 0;
+						for (gate = 0; gate < game.gates - 1; gate++)
+							if (x < (sum += game.cfr.goes(game.contraband, gate))) break;
+					}
+					game.cross(gate);
+				}
+				won += game.result == Won;
+				score += game.score;
+			}
+			std::printf("smugglers, %s guard, %s: won %.0f%%, mean %.1f\n", reading ? "reading" : "equilibrium",
+			            habit ? "habit" : "mixed", won / 20.0, score / 2000);
+		}
+	int lights = 0, idle = 0;
+	for (int s = 1; s <= 20; s++) {
+		Searchlights yard(16, s);   // straight for the corner, light or no light
+		for (int t = 0; t < 200 && yard.result == Playing; t++)
+			yard.tick(downhill(yard.grid, distances(yard.grid, yard.exit), yard.player));
+		lights += yard.result == Won;
+		Infestation larder(16, s);   // no traps at all
+		for (int t = 0; t < 40000 && larder.result == Playing; t++) larder.tick(NoDir);
+		idle += larder.result == Won;
+	}
+	std::printf("searchlights, straight across: %d/20\ninfestation, no traps: %d/20\n", lights, idle);
+}
+
 int main()
 {
 	paths();
@@ -411,4 +650,11 @@ int main()
 	values();
 	queues();
 	balance();
+	tugs();
+	guards();
+	lamps();
+	loads();
+	raids();
+	ropes();
+	balanceLater();
 }

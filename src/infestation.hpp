@@ -66,6 +66,7 @@ inline std::vector<Genome> breed(const std::vector<Pest> &wave, Rng &rng)
 class Infestation : public Game {
 public:
 	static constexpr int MaxSide = 64, Waves = 8;
+	static constexpr int Charges = 2;   // the pests a trap takes before it is spent
 	std::vector<Pest> pests;
 	std::vector<uint8_t> trap;       // charges left in the trap of each cell
 	std::vector<uint8_t> deaths;     // in the last wave
@@ -86,7 +87,7 @@ public:
 		grid.setWall(sources[1], West, false);
 		toLarder = distances(grid, sources[1]);
 		count = std::max(16, std::min(120, grid.size() / 16));
-		food = count;
+		food = count / 2;
 		stock = allowance();
 		std::vector<Genome> first;
 		for (int i = 0; i < count; i++) first.push_back(random());
@@ -96,7 +97,7 @@ public:
 	}
 
 	bool larder(int c) const { return grid.y(c) == 0 && std::abs(grid.x(c) - grid.width() / 2) <= 1; }
-	int allowance() const { return std::max(6, count / 4); }
+	int allowance() const { return std::max(3, count / 3); }
 
 	// F: with selection, or with every wave drawn at random.
 	void mode() override
@@ -108,7 +109,7 @@ public:
 	void act() override
 	{
 		if (result != Playing || !stock || trap[player] || larder(player)) return;
-		trap[player] = 3;
+		trap[player] = Charges;
 		stock--;
 		describe();
 	}

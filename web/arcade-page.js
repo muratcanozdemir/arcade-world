@@ -66,7 +66,7 @@ function newGame() {
   call('setOverlay', $('overlay').checked ? 1 : 0);
   $('mode').hidden = !info.mode;
   $('help').textContent = TOUCH && info.act
-    ? info.help.replace('Space', `The ${info.act} button`).replace(/\bT turns/, 'The Turn button turns')
+    ? info.help.replace('Space', `The ${info.act} button`).replace(/\bT turns/, 'the Turn button turns')
     : info.help;
   $('act').textContent = info.act || '';
   $('act').hidden = !info.act;
@@ -112,6 +112,9 @@ function draw() {
     board.width = vw * TILE;
     board.height = vh * TILE;
   }
+  // A small world is drawn larger, as far as the screen allows.
+  const cell = vw <= 10 ? Math.min(48, (innerWidth - 16) / vw, Math.max(TILE, (innerHeight - 100) / vh)) : 0;
+  board.style.width = cell ? `${Math.floor(vw * cell)}px` : '';
   const clamp = (v, max) => Math.max(0, Math.min(v, max));
   const left = clamp((focus % w) - (vw >> 1), w - vw);
   const bottom = clamp(Math.floor(focus / w) - (vh >> 1), h - vh);
@@ -254,7 +257,7 @@ addEventListener('blur', () => { held = -1; });
 $('pad').hidden = !TOUCH;
 // On a phone the help goes under the arrows, so that they stay on the screen.
 if (TOUCH) {
-  $('pad').after($('help'));
+  $('turn').after($('help'));
   // Nor are there letter keys to name.
   for (const e of [$('again'), $('mode'), $('overlay').parentNode])
     e.lastChild.textContent = e.lastChild.textContent.replace(/ \([ROF]\)/, '');

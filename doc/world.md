@@ -22,7 +22,7 @@ address of the [player](play/arcade/index.html) to play one maze again.
 
 ## Ticks and frames
 
-A game changes by `tick(key)`, or by `act()` when the space bar is pressed, and
+A game changes by `tick(key)`, or by `act()` when the space bar is pressed (and `rotate()` for **T**), and
 describes itself by `frame()`. The page calls `tick` a few times a second.
 Everything moves in one of those two and is drawn once afterwards.
 

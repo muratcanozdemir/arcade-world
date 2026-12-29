@@ -1,6 +1,6 @@
 # Arcade World
 
-A tour of game algorithms: ten small games on a walled grid of up to 256 by 256
+A tour of game algorithms: sixteen small games on a walled grid of up to 256 by 256
 cells, each built around a different technique, written in C++ and played in the
 browser, with a keyboard or a touch screen. Each game can show its algorithm at
 work.
@@ -11,13 +11,19 @@ work.
 |---|---|---|---|
 | search and planning | Traffic Jam | trick the cars that chase you into crashing | A* and a breadth-first flow field |
 | | Loading Bay | route robots that must not collide | conflict-based search |
+| | Cargo | fit odd-shaped crates into a truck | exact cover with dancing links |
 | opponents | Turf War | fence a robot in before it fences you in | Monte Carlo tree search |
 | | Night Watch | catch a thief who plays perfectly | retrograde analysis |
+| | Tug of War | push blocks against a robot that looks ahead | alpha-beta search and a transposition table |
+| | Smugglers | bluff your way past a guard | counterfactual regret minimisation |
 | not knowing | Dead Calm | hunt a submarine by noisy sonar | particle and Bayes filters |
 | | Gas Leak | walk past gas you cannot see | constraint propagation and model counting |
 | chance and learning | Black Ice | cross ice that makes you slip | value iteration and Q-learning |
+| | Infestation | trap pests that breed to get past you | genetic algorithm |
 | graphs | Lockdown | seal a vault with few barricades | maximum flow and minimum cut |
 | | Bonk | find a flag in a maze you cannot see | Wilson's uniform mazes |
+| geometry and physics | Searchlights | cross a yard unseen | visibility polygons and set cover |
+| | Tow Line | drag a load on a rope | Verlet integration and constraints |
 | many movers | Sheepdog | herd sheep into a pen | flocking with a spatial hash |
 
 ## Building

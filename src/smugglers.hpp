@@ -15,7 +15,9 @@ struct Gate {
 	int fine;           // contraband found
 	int compensation;   // straw searched
 };
-static constexpr Gate Gates[4] = { { 2, 3, 5 }, { 4, 5, 3 }, { 7, 5, 2 }, { 10, 7, 1 } };
+// The numbers are chosen so that no gate is simply best: an equilibrium guard
+// leaves either load worth 2 at every gate.
+static constexpr Gate Gates[4] = { { 3, 1, 8 }, { 4, 1, 5 }, { 6, 2, 4 }, { 8, 4, 4 } };
 
 inline int payoff(int gate, bool contraband, bool searched)
 {
@@ -120,7 +122,7 @@ private:
 
 class Smugglers : public Game {
 public:
-	static constexpr int Nights = 20, Target = 22;
+	static constexpr int Nights = 20, Target = 40;
 	Cfr cfr;
 	int gates, player, start, night = 1, score = 0;
 	bool contraband = false, reading = false;

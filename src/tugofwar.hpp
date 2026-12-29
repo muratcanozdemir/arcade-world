@@ -97,6 +97,19 @@ struct Arena {
 	}
 	// ANCHOR_END: arena
 
+	// How much nearer the blocks lie to the top row than to the bottom one,
+	// those near either end counting for much more.
+	int advance() const
+	{
+		int h = grid.height(), sum = 0;
+		for (int c = 0; c < grid.size(); c++) {
+			if (!block[c]) continue;
+			int up = grid.y(c), down = h - 1 - up;
+			sum += (up * up * up - down * down * down) * 200 / (h * h * h);
+		}
+		return sum;
+	}
+
 	int moves(Dir out[4]) const
 	{
 		int n = 0;
@@ -199,12 +212,10 @@ public:
 	static int evaluate(const Arena &a)
 	{
 		const Grid &g = a.grid;
-		int h = g.height(), sum = 1000 * (a.score[0] - a.score[1]);
+		int h = g.height(), sum = 1000 * (a.score[0] - a.score[1]) + a.advance();
 		int near[2] = { g.width() + h, g.width() + h };
 		for (int c = 0; c < g.size(); c++) {
 			if (!a.block[c]) continue;
-			int up = g.y(c), down = h - 1 - up;
-			sum += (up * up * up - down * down * down) * 200 / (h * h * h);
 			for (int s = 0; s < 2; s++) {
 				int behind = c + (s ? g.width() : -g.width());   // blocks are never in an end row
 				near[s] = std::min(near[s], g.manhattan(a.pos[s], behind));
@@ -229,7 +240,8 @@ private:
 class TugOfWar : public Game {
 public:
 	static constexpr int MaxSide = 16;
-	static constexpr int Depth = 7;
+	int depth = 3;   // how far ahead the rival looks
+	static constexpr int Deep = 9;   // and how far the analysis shown to you does
 	Arena arena;
 	AlphaBeta rival;
 	int turns;
@@ -242,11 +254,11 @@ public:
 		describe();
 	}
 
-	// F: the same search with and without the table of positions.
+	// F: the analysis with and without the table of positions.
 	void mode() override
 	{
-		rival.remember = !rival.remember;
-		describe();
+		study.remember = !study.remember;
+		analysed = 0;
 	}
 
 	void tick(Dir key) override
@@ -259,8 +271,7 @@ public:
 		do {
 			if (decided()) return;
 			Dir reply = NoDir;
-			rival.search(arena, Depth, &reply);
-			searched = rival.visited;
+			rival.search(arena, depth, &reply);
 			arena.make(reply);
 		} while (!arena.moves(options) && (turns-- > 0) && (arena.make(NoDir), true));
 		focus = arena.pos[0];
@@ -279,28 +290,46 @@ protected:
 		for (int c = 0; c < grid.size(); c++)
 			if (arena.block[c]) f.floor[c] = Barricade;
 		if (overlay && result == Playing) {
-			AlphaBeta look;
-			Dir options[4];
-			for (int i = 0, n = arena.moves(options); i < n; i++) {
-				int to = grid.step(arena.pos[0], options[i]);
-				Arena::Undo u = arena.make(options[i]);
-				int v = -look.search(arena, Depth - 1);
-				arena.unmake(u);
-				f.mark(Text, cx(to), cy(to), float(v));
-			}
+			analyse();
+			for (int i = 0; i < 4; i++)
+				if (arena.legal(Dir(i))) {
+					int to = grid.step(arena.pos[0], Dir(i));
+					f.mark(Text, cx(to), cy(to), float(worth[i]));
+				}
 		}
+		describe();
 		f.sprite(cx(arena.pos[1]), cy(arena.pos[1]), Red, NoDir);
 		f.sprite(cx(arena.pos[0]), cy(arena.pos[0]), Yellow, NoDir);
 	}
 
 private:
+	AlphaBeta study;
+	uint64_t analysed = 0;   // the position that worth[] belongs to
 	long searched = 0;
+	int worth[4] = {};
+
+	// What each of your moves is worth, looking much further than the rival does.
+	// The page draws several times a second, so each position is done once.
+	void analyse()
+	{
+		if (analysed == arena.hash) return;
+		analysed = arena.hash;
+		searched = 0;
+		for (int i = 0; i < 4; i++) {
+			if (!arena.legal(Dir(i))) continue;
+			Arena::Undo u = arena.make(Dir(i));
+			worth[i] = -study.search(arena, Deep - 1);
+			searched += study.visited;
+			arena.unmake(u);
+		}
+	}
 
 	bool decided()
 	{
 		if (arena.score[0] >= arena.need) result = Won;
 		else if (arena.score[1] >= arena.need) result = Lost;
-		else if (turns <= 0) result = arena.score[0] > arena.score[1] ? Won : Lost;
+		// Out of turns: the score decides, and if it is level, the ground gained.
+		else if (turns <= 0) result = 1000 * (arena.score[0] - arena.score[1]) + arena.advance() > 0 ? Won : Lost;
 		if (result != Playing) describe();
 		return result != Playing;
 	}
@@ -308,8 +337,10 @@ private:
 	void describe()
 	{
 		status = "You " + std::to_string(arena.score[0]) + ", rival " + std::to_string(arena.score[1]) + ", first to " +
-		         std::to_string(arena.need) + ". " + std::to_string(std::max(0, turns)) + " turns. " +
-		         std::to_string(searched) + (rival.remember ? " positions with the table." : " positions without the table.");
+		         std::to_string(arena.need) + ". " + std::to_string(std::max(0, turns)) + " turns.";
+		if (overlay && result == Playing)
+			status += " Looking " + std::to_string(Deep) + " ahead: " + std::to_string(searched) +
+			          (study.remember ? " positions with the table." : " positions without it.");
 	}
 };
 
