@@ -2,7 +2,8 @@
 
 A tour of game algorithms: ten small games on a walled grid of up to 256 by 256
 cells, each built around a different technique, written in C++ and played in the
-browser. Each game can show its algorithm at work.
+browser, with a keyboard or a touch screen. Each game can show its algorithm at
+work.
 
 **[Read the book and play](https://muratcanozdemir.github.io/arcade-world/)**
 

@@ -7,23 +7,25 @@ const GAMES = {
   sheepdog:  { size: 32, rate: 12, live: true, mode: true,
                help: 'Herd every sheep into the tan pen in the north-east corner.' },
   turfwar:   { size: 24, rate: 8, help: 'Each arrow is one move. Fence the red robot in before it does the same to you.' },
-  deadcalm:  { size: 24, rate: 8, step: true, mode: true,
+  deadcalm:  { size: 24, rate: 8, step: true, mode: true, act: 'Charge',
                help: 'A silent submarine is near. Each move brings one noisy range. Space drops a depth charge where you are.' },
-  lockdown:  { size: 16, rate: 8, step: true,
+  lockdown:  { size: 16, rate: 8, step: true, act: 'Barricade',
                help: 'Seal the purple vault from the red crew. Space places or lifts a barricade where you stand.' },
-  nightwatch: { size: 16, rate: 8, step: true, max: 32,
+  nightwatch: { size: 16, rate: 8, step: true, max: 32, act: 'Wait',
                help: 'Catch the red thief, who plays perfectly but rests every third turn. Space waits.' },
   gasleak:   { size: 16, rate: 8, step: true,
                help: 'Reach the green exit. A number counts the gas in the eight cells around it. Do not step in gas.' },
   blackice:  { size: 16, rate: 8, step: true, mode: true,
                help: 'Cross to the green flag. On ice a step sometimes slips sideways. Blue is water.' },
-  loadingbay: { size: 16, rate: 8, step: true, mode: true,
+  loadingbay: { size: 16, rate: 8, step: true, mode: true, act: 'Wait',
                help: 'Order each robot in turn (the ringed one) to its numbered ring. Space makes it wait. They move together and must not collide.' },
 };
 const TILE = 24, VIEW_W = 28, VIEW_H = 22;
 const COLOURS = ['#fd0', '#e33', '#46f', '#1a3', '#888', '#fff'];
 const FLOORS = [null, '#d9c59a', '#ffe58a', '#f4a3a3', '#5b9bd5', '#7a9a2e', '#f3f0e6', '#b9a3e3', '#8b5a2b'];
 const KEYS = { ArrowRight: 0, ArrowLeft: 1, ArrowUp: 2, ArrowDown: 3 };
+// A finger has no arrow keys: a touch screen gets buttons and a board that fits it.
+const TOUCH = matchMedia('(pointer: coarse)').matches;
 
 const $ = id => document.getElementById(id);
 const ctx = $('board').getContext('2d');
@@ -49,7 +51,9 @@ function newGame() {
   Module._free(ptr);
   call('setOverlay', $('overlay').checked ? 1 : 0);
   $('mode').hidden = !info.mode;
-  $('help').textContent = info.help;
+  $('help').textContent = TOUCH ? info.help.replace('Space', `The ${info.act} button`) : info.help;
+  $('act').textContent = info.act || '';
+  $('act').hidden = !info.act;
   latched = held = -1;
   started = !info.live;
   clearInterval(timer);
@@ -67,10 +71,25 @@ function step() {
   draw();
 }
 
+// How many cells of the world the board shows. A phone shows fewer, so that they
+// stay large enough to read and the arrow buttons stay on the screen.
+function view() {
+  if (!TOUCH) return [VIEW_W, VIEW_H];
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(Math.floor(v), hi));
+  // On its side, the arrows sit beside the board, so it must leave them room.
+  if (innerWidth > innerHeight) return [clamp((innerWidth - 360) / TILE, 12, VIEW_W), 12];
+  const cols = clamp((innerWidth - 16) / 22, 16, VIEW_W);
+  const cell = Math.min(TILE, (innerWidth - 16) / cols);
+  // In the book's frame innerHeight can exceed what the phone shows at once.
+  const tall = Math.min(innerHeight, screen.height - 160);
+  return [cols, clamp((tall - 300) / cell, 12, VIEW_H)];
+}
+
 function draw() {
   call('build');
   const w = call('width'), h = call('height'), focus = call('focusCell');
-  const vw = Math.min(w, VIEW_W), vh = Math.min(h, VIEW_H);
+  const [cols, rows] = view();
+  const vw = Math.min(w, cols), vh = Math.min(h, rows);
   const board = $('board');
   if (board.width !== vw * TILE || board.height !== vh * TILE) {
     board.width = vw * TILE;
@@ -161,6 +180,13 @@ function drawMini(w, h, floors, sprites, left, bottom, vw, vh) {
   mini.strokeRect(left + 0.5, h - bottom - vh + 0.5, vw - 1, vh - 1);
 }
 
+// One press from a key or a button. A step game does not repeat while it is held.
+function press(dir) {
+  latched = dir;
+  held = GAMES[$('game').value].step ? -1 : dir;
+}
+function release(dir) { if (held === dir) held = -1; }
+
 function act() { if (ready) { started = true; call('act'); draw(); } }
 function toggleMode() { if (ready && !$('mode').hidden) { call('toggleMode'); draw(); } }
 function toggleOverlay() { if (ready) { call('setOverlay', $('overlay').checked ? 1 : 0); draw(); } }
@@ -181,8 +207,8 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key in KEYS) {
     e.preventDefault();   // the arrows must not scroll the page or change a list
-    if (!e.repeat) latched = KEYS[e.key];
-    held = GAMES[$('game').value].step ? -1 : KEYS[e.key];
+    if (e.repeat) held = GAMES[$('game').value].step ? -1 : KEYS[e.key];
+    else press(KEYS[e.key]);
   } else if (e.key === ' ') {
     e.preventDefault();   // nor must space press a button or open a list
     if (!e.repeat) act();
@@ -192,6 +218,26 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => {
   if (e.key === ' ') e.preventDefault();   // a focused button clicks on release
-  if (KEYS[e.key] === held) held = -1;
+  release(KEYS[e.key]);
 });
 addEventListener('blur', () => { held = -1; });
+
+$('pad').hidden = !TOUCH;
+// On a phone the help goes under the arrows, so that they stay on the screen.
+if (TOUCH) {
+  $('pad').after($('help'));
+  // Nor are there letter keys to name.
+  for (const e of [$('again'), $('mode'), $('overlay').parentNode])
+    e.lastChild.textContent = e.lastChild.textContent.replace(/ \([ROF]\)/, '');
+}
+for (const button of $('pad').querySelectorAll('button')) {
+  const dir = button.dataset.dir === undefined ? -1 : Number(button.dataset.dir);
+  const down = () => dir < 0 ? act() : press(dir);
+  button.addEventListener('pointerdown', e => { e.preventDefault(); down(); });
+  // Enter on a focused button: a click with no pointer behind it.
+  button.addEventListener('click', e => { if (!e.detail) { down(); release(dir); } });
+  for (const up of ['pointerup', 'pointercancel', 'pointerleave'])
+    button.addEventListener(up, () => release(dir));
+}
+$('pad').addEventListener('contextmenu', e => e.preventDefault());   // a long press
+addEventListener('resize', () => { if (ready) draw(); });
