@@ -48,7 +48,7 @@
 
 - [Searchlights: visibility polygons](searchlights.md)
 - [Tow Line: Verlet integration](towline.md)
-- [Counterweight: rigid bodies](counterweight.md)
+- [Draught: fluid simulation](draught.md)
 
 # Where it began
 

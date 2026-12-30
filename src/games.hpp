@@ -10,7 +10,7 @@
 #include "game.hpp"
 #include "maze.hpp"
 #include "cargo.hpp"
-#include "counterweight.hpp"
+#include "draught.hpp"
 #include "round.hpp"
 #include "shares.hpp"
 #include "infestation.hpp"
@@ -375,7 +375,7 @@ inline std::unique_ptr<Game> makeGame(const std::string &name, int size, uint32_
 	if (name == "infestation") return std::unique_ptr<Game>(new Infestation(size, seed));
 	if (name == "towline") return std::unique_ptr<Game>(new TowLine(size, seed));
 	if (name == "shares") return std::unique_ptr<Game>(new Shares(size, seed));
-	if (name == "counterweight") return std::unique_ptr<Game>(new Counterweight(size, seed));
+	if (name == "draught") return std::unique_ptr<Game>(new Draught(size, seed));
 	if (name == "round") return std::unique_ptr<Game>(new PaperRound(size, seed));
 	return std::unique_ptr<Game>(new Traffic(size, seed));
 }

@@ -25,7 +25,7 @@ game is built around one technique, plays in the page, and can show it at work.
 | | [Bonk](bonk.md) | find a flag in a maze you cannot see | Wilson's uniform mazes |
 | geometry and physics | [Searchlights](searchlights.md) | cross a yard unseen | visibility polygons and set cover |
 | | [Tow Line](towline.md) | drag a load on a rope | Verlet integration and constraints |
-| | [Counterweight](counterweight.md) | build towers on a seesaw | rigid bodies and sequential impulses |
+| | [Draught](draught.md) | clear a burning house with doors and windows | fluid simulation |
 | many movers | [Sheepdog](sheepdog.md) | herd sheep into a pen | flocking with a spatial hash |
 
 On a phone or tablet, arrow buttons appear under the board. The middle one

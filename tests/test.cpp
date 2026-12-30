@@ -656,67 +656,73 @@ static void shares()
 	CHECK(beaten >= 15);
 }
 
-static void rigid()
+static void draught()
 {
-	// Overlapping boxes touch along a normal from the first to the second.
-	Box a(0, 0, 1, 0.5, 1), b(0.5, 0.9, 1, 0.5, 1);
-	Vec n;
-	std::vector<Contact> c = collide(a, b, n);
-	CHECK(c.size() == 2 && std::fabs(n.y - 1) < 1e-9 && std::fabs(c[0].depth - 0.1) < 1e-9);
-	b.p.y = 1.1;
-	CHECK(collide(a, b, n).empty());
-	// A tower stays up, and what holds it up carries exactly its weight.
-	World w;
-	w.boxes.push_back(Box(0, 0, 10, 0.5, 0));
-	for (int i = 0; i < 6; i++) w.boxes.push_back(Box(0, 1 + i, 0.5, 0.5, 1));
-	for (int t = 0; t < 600; t++) w.step(1.0 / 60);
-	CHECK(w.speed() < 0.01);
-	CHECK(std::fabs(w.boxes.back().p.y - 6) < 0.1 && std::fabs(w.boxes.back().p.x) < 0.05);
-	double held = 0;
-	for (const World::Touch &t : w.touches)
-		if (t.a == 0)
-			for (const Contact &k : t.points) held += k.pn;
-	CHECK(std::fabs(held * 60 - 6 * World::Gravity) < 1);
-	// A box with its centre past the edge of the one below falls off; one with
-	// its centre over it stays.
-	for (double off : { 0.4, 0.6 }) {
-		World o;
-		o.boxes.push_back(Box(0, 0, 10, 0.5, 0));
-		o.boxes.push_back(Box(0, 1, 0.5, 0.5, 0));
-		o.boxes.push_back(Box(off, 2, 0.5, 0.5, 1));
-		for (int t = 0; t < 180; t++) o.step(1.0 / 60);
-		CHECK((o.boxes[2].p.y > 1.9) == (off < 0.5));
-	}
-}
-
-// Set the next crate down at x, widest way, and wait for it to settle.
-static void lower(Counterweight &game, int x)
-{
-	if (game.queue.empty()) return;
-	if (game.queue.back().h > game.queue.back().w) game.rotate();
-	for (int t = 0; t < 40 && game.crane != x; t++) game.tick(game.crane < x ? East : West);
-	game.act();
-	for (int t = 0; t < 400 && game.result == Playing; t++) {
-		game.tick(NoDir);
-		if (t > 30 && game.still()) break;
-	}
-}
-
-static void counterweight()
-{
-	// Each crate comes with a twin. Putting the twins at mirrored places wins.
-	for (uint32_t seed = 1; seed <= 20; seed++) {
-		Counterweight game(16, seed);
-		for (int i = 0; game.result == Playing && !game.queue.empty(); i++)
-			lower(game, Counterweight::Centre + (i % 2 ? Counterweight::Arm : -Counterweight::Arm));
-		for (int t = 0; t < 600 && game.result == Playing; t++) game.tick(NoDir);
+	// A sample of the listed houses: each is still worth playing.
+	for (int size : { 16, 24 })
+		for (uint32_t i = 0; i < (size == 16 ? 8u : 2u); i++) {
+			Draught game(size, i);
+			CHECK(game.worthy(Houses[size > 16][i]));
+			std::vector<uint8_t> none(game.openings.size(), 0), all(game.openings.size(), 1);
+			// Doing nothing loses, so does shutting or opening everything or
+			// working any one door or window, and the plan wins.
+			CHECK(!game.survives(0, game.initial()));
+			CHECK(!game.survives(0, none));
+			CHECK(!game.survives(0, all));
+			for (int k = 0; k < int(game.openings.size()); k++) {
+				std::vector<uint8_t> one = game.initial();
+				one[k] ^= 1;
+				CHECK(!game.survives(0, one));
+			}
+			CHECK(game.survives(Draught::Grace, game.plan));
+			// Air is neither made nor lost, smoke stays between none and full,
+			// and every bit of it is in the house or has left by a window.
+			for (int k = 0; k < int(game.openings.size()); k++) game.set(k, game.plan[k]);
+			double made = 0, inside = 0;
+			for (int t = 0; t < 200; t++) {
+				game.air.step();
+				made += game.air.heat;
+				CHECK(game.air.error() < 2e-3);
+			}
+			for (double s : game.air.smoke) {
+				CHECK(s >= 0 && s <= 1);
+				inside += s;
+			}
+			CHECK(std::fabs(inside + game.air.escaped - made) < 0.02 * made);
+		}
+	// Walking round the house and working the doors wins too.
+	for (uint32_t seed = 1; seed <= 12; seed++) {
+		Draught game(16, seed);
+		CHECK(game.worthy(Houses[0][seed]));
+		Grid open(16, 16);   // the walls, with every door as a way through
+		for (int c = 0; c < game.grid.size(); c++)
+			for (int d = 0; d < 4; d++) {
+				int i = game.openingAt(c, Dir(d));
+				if (game.grid.blocked(c, Dir(d)) && (i < 0 || game.openings[i].window)) open.setWall(c, Dir(d), true);
+			}
+		for (int i = 0; i < int(game.openings.size()) && game.result == Playing; i++) {
+			if (game.openings[i].open == bool(game.plan[i])) continue;
+			std::vector<int> field = distances(open, game.openings[i].cell);
+			while (game.result == Playing && game.player != game.openings[i].cell)
+				game.tick(downhill(open, field, game.player));
+			// Which way to face, to have this one and no other.
+			Dir side = game.openings[i].side;
+			if (game.openingAt(game.player, side) != i) continue;
+			if (game.openings[i].window || !game.openings[i].open) {
+				game.tick(side);   // walking at it: through, if it is a door
+				if (!game.openings[i].window) game.tick(opposite(side));
+				if (!game.openings[i].window) game.tick(NoDir);
+			}
+			if (game.openings[i].window) game.act();
+			else {
+				game.tick(side);
+				game.act();
+			}
+			CHECK(game.openings[i].open == bool(game.plan[i]));
+		}
+		while (game.result == Playing) game.tick(NoDir);
 		CHECK(game.result == Won);
 	}
-	// Everything on one side tips the beam, and loses.
-	Counterweight lopsided(16, 1);
-	while (lopsided.result == Playing && !lopsided.queue.empty()) lower(lopsided, Counterweight::Centre - Counterweight::Arm);
-	for (int t = 0; t < 600 && lopsided.result == Playing; t++) lopsided.tick(NoDir);
-	CHECK(lopsided.result == Lost && lopsided.tilt() > 0.1);
 }
 
 static void paperRound()
@@ -762,7 +768,7 @@ static void games()
 	Frame frame;
 	for (const char *name : { "traffic", "bonk", "sheepdog", "turfwar", "deadcalm", "lockdown", "nightwatch", "gasleak", "blackice", "loadingbay",
 	                          "tugofwar", "smugglers", "searchlights", "cargo", "infestation", "towline",
-	                          "shares", "counterweight", "round" }) {
+	                          "shares", "draught", "round" }) {
 		for (int size : { 8, 16, 64, 256 }) {
 			std::unique_ptr<Game> game = makeGame(name, size, 1);
 			if (std::string(name) == "turfwar") static_cast<TurfWar *>(game.get())->iterations = 100;
@@ -819,8 +825,7 @@ int main()
 	infestation();
 	towline();
 	shares();
-	rigid();
-	counterweight();
+	draught();
 	paperRound();
 	games();
 	std::printf(failures ? "%d failures\n" : "all tests passed\n", failures);

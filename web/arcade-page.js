@@ -33,8 +33,8 @@ const GAMES = {
                help: 'Drag the green load to the tan pad. The rope catches on posts, and the load must stay out of the water.' },
   shares:    { size: 16, min: 8, max: 32, rate: 8, step: true, mode: true, act: 'Build', turn: true,
                help: 'Space builds a wall across the pen you are in, along the blue line, into two unequal parts. T turns it. The last to build wins.' },
-  counterweight: { size: 16, max: 16, rate: 30, step: true, mode: true, act: 'Lower', turn: true,
-               help: 'Stack crates up to both flags and leave the beam level. Arrows move the crane, T turns the crate, Space lowers it.' },
+  draught:   { size: 16, max: 24, rows: 24, rate: 10, live: true, mode: true, act: 'Open',
+               help: 'Keep the smoke from the sleepers until the fire is out. Space opens or shuts the door or window you walk at.' },
   round:     { size: 16, max: 64, rate: 8, mode: true,
                help: 'Call at every house and come home. Red houses lose you points after the step shown. Stay within a tenth of the rival.' },
 };
@@ -97,7 +97,8 @@ function step() {
 // How many cells of the world the board shows. A phone shows fewer, so that they
 // stay large enough to read and the arrow buttons stay on the screen.
 function view() {
-  if (!TOUCH) return [VIEW_W, VIEW_H];
+  // A game that is planned over the whole world may ask for more rows.
+  if (!TOUCH) return [VIEW_W, GAMES[$('game').value].rows || VIEW_H];
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(Math.floor(v), hi));
   // On its side, the arrows sit beside the board, so it must leave them room.
   if (innerWidth > innerHeight) return [clamp((innerWidth - 360) / TILE, 12, VIEW_W), 12];
@@ -170,7 +171,8 @@ function draw() {
     const X = px(x) + mid, Y = py(y) + mid;
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#06c';
-    if (kind === 0) { ctx.fillStyle = `rgba(0,110,220,${a})`; ctx.fillRect(px(x), py(y), TILE, TILE); }
+    // A tint is blue, or grey smoke if it is negative.
+    if (kind === 0) { ctx.fillStyle = a < 0 ? `rgba(50,50,50,${-a})` : `rgba(0,110,220,${a})`; ctx.fillRect(px(x), py(y), TILE, TILE); }
     else if (kind === 1) { ctx.fillStyle = '#a40'; ctx.beginPath(); ctx.arc(X, Y, a * TILE, 0, 7); ctx.fill(); }
     else if (kind === 2) { ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(px(a) + mid, py(b) + mid); ctx.stroke(); }
     else if (kind === 3) { ctx.beginPath(); ctx.arc(X, Y, a * TILE, 0, 7); ctx.stroke(); }
