@@ -672,25 +672,44 @@ static void sharesBench()
 	std::printf("building anywhere against the perfect rival: won %d/200\n", won);
 }
 
-// A tower of unit boxes after ten seconds: how far the top has strayed.
-static void towers()
+// Draught: what the lazy ways of playing come to.
+static void draughts()
 {
-	std::printf("\n## Towers (height, warm, iterations: sag, sideways, ms a step)\n");
-	for (int n : { 6, 10, 16 })
-		for (bool warm : { true, false })
-			for (int iterations : { 5, 20, 80 }) {
-				World w;
-				w.warm = warm;
-				w.iterations = iterations;
-				w.boxes.push_back(Box(0, 0, 40, 0.5, 0));
-				for (int i = 0; i < n; i++) w.boxes.push_back(Box(0, 1 + i, 0.5, 0.5, 1));
-				auto t = now();
-				for (int k = 0; k < 600; k++) w.step(1.0 / 60);
-				double took = ms(t) / 600;
-				const Box &top = w.boxes.back();
-				std::printf("%2d %d %2d: sag %6.2f side %6.2f speed %.3f, %.4f ms\n", n, warm, iterations, n - top.p.y,
-				            std::fabs(top.p.x), w.speed(), took);
-			}
+	std::printf("\n## Draught (side 16, 40 houses)\n");
+	int nothing = 0, everything = 0, shut = 0, windows = 0, random = 0, planned = 0;
+	double made = 0, iterations = 0, took = 0, changes = 0;
+	for (int s = 1; s <= 40; s++) {
+		Draught game(16, s);
+		auto t = now();
+		game.worthy(Houses[0][s % HouseCount]);
+		made += ms(t) / 40;
+		size_t n = game.openings.size();
+		std::vector<uint8_t> open(n, 1), closed(n, 0), outer(game.initial());
+		for (size_t i = 0; i < n; i++)
+			if (game.openings[i].window) outer[i] = 1;
+		nothing += game.survives(0, game.initial());
+		everything += game.survives(0, open);
+		shut += game.survives(0, closed);
+		windows += game.survives(0, outer);
+		Rng rng(s * 31);
+		for (int k = 0; k < 5; k++) {
+			std::vector<uint8_t> any;
+			for (size_t i = 0; i < n; i++) any.push_back(rng.below(2));
+			random += game.survives(0, any);
+		}
+		planned += game.survives(Draught::Grace, game.plan);
+		for (size_t i = 0; i < n; i++) changes += (game.plan[i] != game.initial()[i]) / 40.0;
+		t = now();
+		for (int i = 0; i < 100; i++) {
+			game.tick(NoDir);
+			iterations += game.air.used / 4000.0;
+		}
+		took += ms(t) / 4000;
+	}
+	std::printf("left alone %d, all open %d, all shut %d, windows open %d of 40; random %d of 200; plan %d of 40\n",
+	            nothing, everything, shut, windows, random, planned);
+	std::printf("doors and windows that the plan changes: %.1f\n", changes);
+	std::printf("telling that a house is worth playing %.0f ms; a step %.3f ms, %.0f iterations\n", made, took, iterations);
 }
 
 // Paper Round: what each way of ordering the houses costs.
@@ -747,7 +766,7 @@ int main()
 	ropes();
 	balanceLater();
 	sharesBench();
-	towers();
+	draughts();
 	rounds(16);
 	rounds(64);
 }

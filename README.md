@@ -26,7 +26,7 @@ work.
 | | Bonk | find a flag in a maze you cannot see | Wilson's uniform mazes |
 | geometry and physics | Searchlights | cross a yard unseen | visibility polygons and set cover |
 | | Tow Line | drag a load on a rope | Verlet integration and constraints |
-| | Counterweight | build towers on a seesaw | rigid bodies and sequential impulses |
+| | Draught | clear a burning house with doors and windows | fluid simulation |
 | many movers | Sheepdog | herd sheep into a pen | flocking with a spatial hash |
 
 ## Building
